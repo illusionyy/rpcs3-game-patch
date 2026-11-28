@@ -71165,6 +71165,30 @@ PPU-afa4136447c25cb9c57487bb8c964b84ce960204:
       - [ be32, 0x00752788, 0x4e800020 ]
       - [ bef32, 0x001401d4, 1000.0 ]
 
+PPU-06350bbceb71c1a7962cf3558a8c82184b5b1819:
+  "Disable Depth of Field":
+    Games:
+      "Flower":
+        NPUA80083: [ 01.01 ]
+    Author: "Alexis"
+    Notes: "Not sure why you want to disable this effect."
+    Patch Version: 1.0
+    Patch:
+      # Camera::GetDoFZStart -> -2000000.0
+      - [ be32, 0x0013fb90, 0xC002015C ] # lfs f0,0x15C(r2)   (-1000000.0)
+      - [ be32, 0x0013fb94, 0xEC20002A ] # fadds f1,f0,f0
+      - [ be32, 0x0013fb98, 0x4E800020 ] # blr
+      # Camera::GetDoFZFocalStart -> -1000000.0
+      - [ be32, 0x00142078, 0xC022015C ] # lfs f1,0x15C(r2)
+      - [ be32, 0x0014207c, 0x4E800020 ] # blr
+      # Camera::GetDoFZFocalEnd -> 1000000.0
+      - [ be32, 0x00142048, 0xC022DD08 ] # lfs f1,-0x22F8(r2) (1000000.0)
+      - [ be32, 0x0014204c, 0x4E800020 ] # blr
+      # Camera::GetDoFZEnd -> 2000000.0
+      - [ be32, 0x0013fba0, 0xC002DD08 ] # lfs f0,-0x22F8(r2)
+      - [ be32, 0x0013fba4, 0xEC20002A ] # fadds f1,f0,f0
+      - [ be32, 0x0013fba8, 0x4E800020 ] # blr
+
 PPU-5aff4ceca1cda63838e77b2bd88776e6c35ae094:
   "GameSpy RSA Public Key":
     Games:
