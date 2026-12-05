@@ -66941,7 +66941,7 @@ Anchors:
 PPU-a0e5fd11cb9d03eccd48e4edb02accc0c5be4bce:
   "60 FPS":
     Games:
-      "Battlefield Bad Company 2":
+      "Battlefield: Bad Company 2":
         NPEB00724: [ 01.05 ]
     Author: "FlexBy"
     Notes: *bfbc2_fps_notes
@@ -66950,7 +66950,7 @@ PPU-a0e5fd11cb9d03eccd48e4edb02accc0c5be4bce:
       - [ load, *bfbc2_digital_v105_fps ]
   "Skip Intro":
     Games:
-      "Battlefield Bad Company 2":
+      "Battlefield: Bad Company 2":
         NPEB00724: [ 01.05 ]
     Author: "FlexBy"
     Notes:
@@ -66959,7 +66959,7 @@ PPU-a0e5fd11cb9d03eccd48e4edb02accc0c5be4bce:
       - [ load, *bfbc2_digital_v105_intro ]
   "Redirect logs to tty":
     Games:
-      "Battlefield Bad Company 2":
+      "Battlefield: Bad Company 2":
         NPEB00724: [ 01.05 ]
     Author: "Faith"
     Notes:
@@ -66970,7 +66970,7 @@ PPU-a0e5fd11cb9d03eccd48e4edb02accc0c5be4bce:
       - [ be32, 0x007e9814, 0x48227619 ] # bl j__printf
   "Polish Language":
     Games:
-      "Battlefield Bad Company 2":
+      "Battlefield: Bad Company 2":
         NPEB00724: [ 01.05 ]
     Author: "FlexBy"
     Notes: *bfbc2_pl_notes
@@ -67005,7 +67005,7 @@ PPU-a0e5fd11cb9d03eccd48e4edb02accc0c5be4bce:
 PPU-1ccbe2fe6c1687f49ccd2436e0014c8c86365d83:
   "60 FPS":
     Games:
-      "Battlefield Bad Company 2":
+      "Battlefield: Bad Company 2":
         NPUB30583: [ 01.05 ]
     Author: "FlexBy"
     Notes: *bfbc2_fps_notes
@@ -67014,7 +67014,7 @@ PPU-1ccbe2fe6c1687f49ccd2436e0014c8c86365d83:
       - [ load, *bfbc2_digital_v105_fps ]
   "Skip Intro":
     Games:
-      "Battlefield Bad Company 2":
+      "Battlefield: Bad Company 2":
         NPUB30583: [ 01.05 ]
     Author: "FlexBy"
     Notes:
@@ -67025,7 +67025,7 @@ PPU-1ccbe2fe6c1687f49ccd2436e0014c8c86365d83:
 PPU-60ba7685d4d8857640862e92b9e799c72da8e5fd:
   "60 FPS":
     Games:
-      "Battlefield Bad Company 2":
+      "Battlefield: Bad Company 2":
         BLES00773: [ 01.05 ]
     Author: "FlexBy"
     Notes: *bfbc2_fps_notes
@@ -67034,7 +67034,7 @@ PPU-60ba7685d4d8857640862e92b9e799c72da8e5fd:
       - [ load, *bfbc2_disc_v105_fps ]
   "Polish Language":
     Games:
-      "Battlefield Bad Company 2":
+      "Battlefield: Bad Company 2":
         BLES00773: [ 01.05 ]
     Author: "FlexBy"
     Notes: *bfbc2_pl_notes
@@ -67043,7 +67043,7 @@ PPU-60ba7685d4d8857640862e92b9e799c72da8e5fd:
       - [ load, *bfbc2_disc_v105_pl ]
   "Skip Intro":
     Games:
-      "Battlefield Bad Company 2":
+      "Battlefield: Bad Company 2":
         BLES00773: [ 01.05 ]
     Author: "FlexBy"
     Notes:
@@ -67054,7 +67054,7 @@ PPU-60ba7685d4d8857640862e92b9e799c72da8e5fd:
 PPU-b2e86c6b5376ee547745c7c88f5225d36b1b5b61:
   "60 FPS":
     Games:
-      "Battlefield Bad Company 2":
+      "Battlefield: Bad Company 2":
         BLES00779: [ 01.05 ]
     Author: "FlexBy"
     Notes: *bfbc2_fps_notes
@@ -67063,7 +67063,7 @@ PPU-b2e86c6b5376ee547745c7c88f5225d36b1b5b61:
       - [ load, *bfbc2_disc_v105_fps ]
   "Polish Language":
     Games:
-      "Battlefield Bad Company 2":
+      "Battlefield: Bad Company 2":
         BLES00779: [ 01.05 ]
     Author: "FlexBy"
     Notes: *bfbc2_pl_notes
@@ -67072,7 +67072,7 @@ PPU-b2e86c6b5376ee547745c7c88f5225d36b1b5b61:
       - [ load, *bfbc2_disc_v105_pl ]
   "Skip Intro":
     Games:
-      "Battlefield Bad Company 2":
+      "Battlefield: Bad Company 2":
         BLES00779: [ 01.05 ]
     Author: "FlexBy"
     Notes:
@@ -67083,7 +67083,7 @@ PPU-b2e86c6b5376ee547745c7c88f5225d36b1b5b61:
 PPU-f3ac28053a7eb0ab988c5cb8d6953da37fb78bea:
   "60 FPS":
     Games:
-      "Battlefield Bad Company 2":
+      "Battlefield: Bad Company 2":
         BLJM60197: [ 01.05 ]
     Author: "FlexBy"
     Notes: *bfbc2_fps_notes
@@ -67092,7 +67092,7 @@ PPU-f3ac28053a7eb0ab988c5cb8d6953da37fb78bea:
       - [ load, *bfbc2_disc_v105_fps ]
   "Skip Intro":
     Games:
-      "Battlefield Bad Company 2":
+      "Battlefield: Bad Company 2":
         BLJM60197: [ 01.05 ]
     Author: "FlexBy"
     Notes:
@@ -67103,7 +67103,7 @@ PPU-f3ac28053a7eb0ab988c5cb8d6953da37fb78bea:
 PPU-674b2b98b4d311a2e0f788f8c0d4865110aaf926:
   "60 FPS":
     Games:
-      "Battlefield Bad Company 2":
+      "Battlefield: Bad Company 2":
         BLUS30458: [ 01.05 ]
     Author: "FlexBy"
     Notes: *bfbc2_fps_notes
@@ -67112,7 +67112,7 @@ PPU-674b2b98b4d311a2e0f788f8c0d4865110aaf926:
       - [ load, *bfbc2_disc_v105_fps ]
   "Skip Intro":
     Games:
-      "Battlefield Bad Company 2":
+      "Battlefield: Bad Company 2":
         BLUS30458: [ 01.05 ]
     Author: "FlexBy"
     Notes:
@@ -67123,7 +67123,7 @@ PPU-674b2b98b4d311a2e0f788f8c0d4865110aaf926:
 PPU-ac2ade76721b2f72d0c7e9b6889c662e7b9f4224:
   "60 FPS":
     Games:
-      "Battlefield Bad Company 2":
+      "Battlefield: Bad Company 2":
         BLUS30517: [ 01.05 ]
     Author: "FlexBy"
     Notes: *bfbc2_fps_notes
@@ -67132,7 +67132,7 @@ PPU-ac2ade76721b2f72d0c7e9b6889c662e7b9f4224:
       - [ load, *bfbc2_disc_v105_fps ]
   "Skip Intro":
     Games:
-      "Battlefield Bad Company 2":
+      "Battlefield: Bad Company 2":
         BLUS30517: [ 01.05 ]
     Author: "FlexBy"
     Notes:
