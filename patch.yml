@@ -49351,7 +49351,7 @@ Anchors:
       # The bright pass blends the 4 nearest native results (tap, rgb/a, threshold); the blurs replace every tap with the linear blend, along
       # the blur axis, of the native taps, so the levels are the smooth native levels under resolution scaling.
     - [ calloc, 0x008fd040, 2066 ]
-    - [ be32, 0x00000000, 0x80a3000c ] # lwz r5,0xc(r3) (program offset location)
+    - [ be32, 0x00000000, 0x80a3000c ] # lwz r5,0xc(r3) (program offset and location)
     - [ be32, 0x00000000, 0x54a5003a ] # clrrwi r5,r5,2
     - [ be32, 0x00000000, 0x2f850000 ] # cmpwi cr7,r5,0
     - [ be32, 0x00000000, 0x419e042c ] # beq bind (not uploaded)
@@ -58629,74 +58629,636 @@ PPU-3a4e272eff128f7fa40bf722961a0c6de81bfc5a:
     Patch:
       - [ be32, 0x001742e4, 0x60000000 ] # fmuls f1,f1,f2 -> nop (look x no longer scaled by SoldierResource SprintAimSpeedFactor)
       - [ be32, 0x001742fc, 0xfc201090 ] # fmuls f1,f2,f1 -> fmr f1,f2 (look y no longer scaled by SprintAimSpeedFactor)
+  "Fast Zoom FOV":
+    Games: *kz2_disc129title
+    Author: "digant73"
+    Notes: "When aiming down the sights (and when leaving them) the view zooms in 0.13 seconds with a smooth start and end, instead of following the weapon raise animation. The weapon animation still plays."
+    Patch Version: 1.0
+    Patch:
+      - [ alloc, 0x08D30000, 0x10000 ] # zero filled memory for the zoom progress at +0x200 (address % 3 == 0: writable)
+      - [ calloc, 0x0017cae0, 44 ] # bl 0x639c30 (zoom animation value) -> smoothstep(x), x moved toward 1 in 0.13 s while the weapon zoom level is not 0 and toward 0 otherwise
+      - [ be32, 0x00000000, 0x3CA008D3 ] # lis r5,0x8d3 (patch memory, written only by this code)
+      - [ be32, 0x00000000, 0xC0450200 ] # lfs f2,0x200(r5) (x: zoom progress, 0 to 1)
+      - [ be32, 0x00000000, 0xE87A0018 ] # ld r3,0x18(r26) (elapsed time in microseconds, passed to the camera update by the caller)
+      - [ be32, 0x00000000, 0xF8610070 ] # std r3,0x70(r1)
+      - [ be32, 0x00000000, 0xC8810070 ] # lfd f4,0x70(r1)
+      - [ be32, 0x00000000, 0xFC80269C ] # fcfid f4,f4
+      - [ be32, 0x00000000, 0xFC802018 ] # frsp f4,f4
+      - [ be32, 0x00000000, 0xC07E0004 ] # lfs f3,4(r30) (0.000001)
+      - [ be32, 0x00000000, 0xEC8400F2 ] # fmuls f4,f4,f3 (elapsed time in seconds)
+      - [ be32, 0x00000000, 0x38600064 ] # li r3,100
+      - [ be32, 0x00000000, 0xF8610070 ] # std r3,0x70(r1)
+      - [ be32, 0x00000000, 0xC8A10070 ] # lfd f5,0x70(r1)
+      - [ be32, 0x00000000, 0xFCA02E9C ] # fcfid f5,f5 (100.0)
+      - [ be32, 0x00000000, 0x3860000D ] # li r3,13
+      - [ be32, 0x00000000, 0xF8610070 ] # std r3,0x70(r1)
+      - [ be32, 0x00000000, 0xC8C10070 ] # lfd f6,0x70(r1)
+      - [ be32, 0x00000000, 0xFCC0369C ] # fcfid f6,f6 (13.0)
+      - [ be32, 0x00000000, 0xFCA53024 ] # fdiv f5,f5,f6 (1 / 0.13 s)
+      - [ be32, 0x00000000, 0xFCA02818 ] # frsp f5,f5
+      - [ be32, 0x00000000, 0xEC840172 ] # fmuls f4,f4,f5 (progress step this frame)
+      - [ be32, 0x00000000, 0x38800000 ] # li r4,0
+      - [ be32, 0x00000000, 0x2C1D0000 ] # cmpwi r29,0 (player weapon)
+      - [ be32, 0x00000000, 0x41820008 ] # beq target
+      - [ be32, 0x00000000, 0x809D0188 ] # lwz r4,0x188(r29) (weapon zoom level, set at once on aim and release)
+      - [ be32, 0x00000000, 0x2C040000 ] # cmpwi r4,0
+      - [ be32, 0x00000000, 0x4182001C ] # beq decrease
+      - [ be32, 0x00000000, 0xEC42202A ] # fadds f2,f2,f4 (aiming: x += step)
+      - [ be32, 0x00000000, 0xC07E0008 ] # lfs f3,8(r30) (1.0)
+      - [ be32, 0x00000000, 0xFC021800 ] # fcmpu cr0,f2,f3
+      - [ be32, 0x00000000, 0x40810020 ] # ble store
+      - [ be32, 0x00000000, 0xFC401890 ] # fmr f2,f3 (clamp to 1)
+      - [ be32, 0x00000000, 0x48000018 ] # b store
+      - [ be32, 0x00000000, 0xEC422028 ] # fsubs f2,f2,f4 (not aiming: x -= step)
+      - [ be32, 0x00000000, 0xC07E0000 ] # lfs f3,0(r30) (0.0)
+      - [ be32, 0x00000000, 0xFC021800 ] # fcmpu cr0,f2,f3
+      - [ be32, 0x00000000, 0x40800008 ] # bge store
+      - [ be32, 0x00000000, 0xFC401890 ] # fmr f2,f3 (clamp to 0)
+      - [ be32, 0x00000000, 0xD0450200 ] # stfs f2,0x200(r5)
+      - [ be32, 0x00000000, 0xC07E0008 ] # lfs f3,8(r30) (1.0)
+      - [ be32, 0x00000000, 0xECA3182A ] # fadds f5,f3,f3 (2.0)
+      - [ be32, 0x00000000, 0xECC5182A ] # fadds f6,f5,f3 (3.0)
+      - [ be32, 0x00000000, 0xECC530BC ] # fnmsubs f6,f5,f2,f6 (3 - 2x)
+      - [ be32, 0x00000000, 0xECE200B2 ] # fmuls f7,f2,f2 (x * x)
+      - [ be32, 0x00000000, 0xEC2701B2 ] # fmuls f1,f7,f6 (zoom animation value = smoothstep(x); the game inverts it when the current camera is the wider one)
+      - [ calloc, 0x0017cb7c, 9 ] # no zoom animation: x = 0 when not aiming
+      - [ be32, 0x00000000, 0x2C1D0000 ] # cmpwi r29,0 (player weapon)
+      - [ be32, 0x00000000, 0x41820010 ] # beq reset
+      - [ be32, 0x00000000, 0x809D0188 ] # lwz r4,0x188(r29) (weapon zoom level)
+      - [ be32, 0x00000000, 0x2C040000 ] # cmpwi r4,0
+      - [ be32, 0x00000000, 0x40820010 ] # bne end
+      - [ be32, 0x00000000, 0x3CA008D3 ] # lis r5,0x8d3
+      - [ be32, 0x00000000, 0xC05E0000 ] # lfs f2,0(r30) (0.0)
+      - [ be32, 0x00000000, 0xD0450200 ] # stfs f2,0x200(r5) (no zoom animation and not aiming: x = 0)
+      - [ be32, 0x00000000, 0x80BC0000 ] # lwz r5,0(r28) (original instruction)
+  "Killzone 3 Aim Assist":
+    Games: *kz2_disc129title
+    Author: "digant73"
+    Notes: "Aim assist with the Killzone 3 values: wider softlock and aim cones (30 degrees), Killzone 3 distance curves, slower softlock build-up, softlock reduced while the view is turning (Killzone 3 SoftlockLookSpeedCurve), no aim assist on a still target unless the view is turning (Killzone 3 MinimalLookSpeedForAimAssist), Killzone 3 zoom assist strength. The zoom assist target cone stays the Killzone 2 one. Has no effect together with Disable Aim Assist."
+    Patch Version: 1.0
+    Patch:
+      - [ alloc, 0x08D90000, 0x10000 ] # patch data: flag, constants, Killzone 3 curve objects (built by the code)
+      - [ calloc, 0x002f0224, 181 ] # player look check, builds the data once, aim assist cone, look magnitude
+      - [ be32, 0x00000000, 0x811C0008 ] # lwz r8,8(r28) (original: JIMR)
+      - [ be32, 0x00000000, 0x3D6008D9 ] # lis r11,0x8d9 (patch data)
+      - [ be32, 0x00000000, 0x81810104 ] # lwz r12,0x104(r1) (return address of this call, saved by the prologue)
+      - [ be32, 0x00000000, 0x3C000017 ] # lis r0,0x17
+      - [ be32, 0x00000000, 0x60004160 ] # ori r0,r0,0x4160 (after the call in the player look update)
+      - [ be32, 0x00000000, 0x7C0C0000 ] # cmpw r12,r0
+      - [ be32, 0x00000000, 0x39800000 ] # li r12,0
+      - [ be32, 0x00000000, 0x40820008 ] # bne st
+      - [ be32, 0x00000000, 0x39800001 ] # li r12,1
+      - [ be32, 0x00000000, 0x918B0000 ] # stw r12,0x0(r11) (FLAG)
+      - [ be32, 0x00000000, 0xC0280024 ] # lfs f1,0x24(r8) (original next instruction: AimConeAngle; the next two are nops)
+      - [ be32, 0x00000000, 0xC0480028 ] # lfs f2,0x28(r8) (AimConeAngleOffset)
+      - [ be32, 0x00000000, 0x2C0C0000 ] # cmpwi r12,0
+      - [ be32, 0x00000000, 0x418202A0 ] # beq end
+      - [ be32, 0x00000000, 0x818B0004 ] # lwz r12,0x4(r11)
+      - [ be32, 0x00000000, 0x2C0C0000 ] # cmpwi r12,0
+      - [ be32, 0x00000000, 0x408200CC ] # bne ready (already copied; data cannot be written into alloc memory by the patch engine)
+      - [ be32, 0x00000000, 0x48000005 ] # bl there (to the next instruction: lr = its address)
+      - [ be32, 0x00000000, 0x7D8802A6 ] # mflr r12
+      - [ be32, 0x00000000, 0x398C00EC ] # addi r12,r12,(tdata - there) (table at the end of the cave)
+      - [ be32, 0x00000000, 0x800C0000 ] # lwz r0,0(r12) (header: offset * 0x10000 + count)
+      - [ be32, 0x00000000, 0x2C000000 ] # cmpwi r0,0
+      - [ be32, 0x00000000, 0x4182002C ] # beq tdone
+      - [ be32, 0x00000000, 0x540B843E ] # srwi r11,r0,16
+      - [ be32, 0x00000000, 0x3D6B08D9 ] # addis r11,r11,0x8d9 (destination)
+      - [ be32, 0x00000000, 0x5400043E ] # clrlwi r0,r0,16 (count)
+      - [ be32, 0x00000000, 0x7C0903A6 ] # mtctr r0
+      - [ be32, 0x00000000, 0x840C0004 ] # lwzu r0,4(r12)
+      - [ be32, 0x00000000, 0x900B0000 ] # stw r0,0(r11)
+      - [ be32, 0x00000000, 0x396B0004 ] # addi r11,r11,4
+      - [ be32, 0x00000000, 0x4200FFF4 ] # bdnz tcopy
+      - [ be32, 0x00000000, 0x398C0004 ] # addi r12,r12,4
+      - [ be32, 0x00000000, 0x4BFFFFD0 ] # b tnext
+      - [ be32, 0x00000000, 0x38000005 ] # li r0,5 (curve objects)
+      - [ be32, 0x00000000, 0x7C0903A6 ] # mtctr r0
+      - [ be32, 0x00000000, 0x3D6008D9 ] # lis r11,0x8d9
+      - [ be32, 0x00000000, 0x396B0100 ] # addi r11,r11,0x100 (first object, then every 0x200)
+      - [ be32, 0x00000000, 0x812B0010 ] # lwz r9,0x10(r11) (point count n, from the table)
+      - [ be32, 0x00000000, 0x912B0018 ] # stw r9,0x18(r11) (capacity)
+      - [ be32, 0x00000000, 0x912B0054 ] # stw r9,0x54(r11) (interpolator, type 0 linear: count)
+      - [ be32, 0x00000000, 0x912B005C ] # stw r9,0x5c(r11)
+      - [ be32, 0x00000000, 0x3809FFFF ] # addi r0,r9,-1 (segments)
+      - [ be32, 0x00000000, 0x900B0068 ] # stw r0,0x68(r11)
+      - [ be32, 0x00000000, 0x900B0070 ] # stw r0,0x70(r11)
+      - [ be32, 0x00000000, 0x398B0100 ] # addi r12,r11,0x100 (points)
+      - [ be32, 0x00000000, 0x918B0014 ] # stw r12,0x14(r11)
+      - [ be32, 0x00000000, 0x918B0058 ] # stw r12,0x58(r11)
+      - [ be32, 0x00000000, 0x398B0180 ] # addi r12,r11,0x180 (slopes)
+      - [ be32, 0x00000000, 0x918B006C ] # stw r12,0x6c(r11)
+      - [ be32, 0x00000000, 0x3980FFFF ] # li r12,-1
+      - [ be32, 0x00000000, 0x918B0078 ] # stw r12,0x78(r11) (cached segment: none)
+      - [ be32, 0x00000000, 0x3D800001 ] # lis r12,1
+      - [ be32, 0x00000000, 0x918B0004 ] # stw r12,4(r11) (reference count, never released)
+      - [ be32, 0x00000000, 0x3D8000FB ] # lis r12,0xfb
+      - [ be32, 0x00000000, 0x618CA1B0 ] # ori r12,r12,0xa1b0
+      - [ be32, 0x00000000, 0x918B0000 ] # stw r12,0(r11) (curve vtable)
+      - [ be32, 0x00000000, 0x3D8000EC ] # lis r12,0xec
+      - [ be32, 0x00000000, 0x618C1348 ] # ori r12,r12,0x1348
+      - [ be32, 0x00000000, 0x918B0008 ] # stw r12,8(r11)
+      - [ be32, 0x00000000, 0x3D8000FB ] # lis r12,0xfb
+      - [ be32, 0x00000000, 0x618CA22C ] # ori r12,r12,0xa22c
+      - [ be32, 0x00000000, 0x918B000C ] # stw r12,0xc(r11)
+      - [ be32, 0x00000000, 0x396B0200 ] # addi r11,r11,0x200
+      - [ be32, 0x00000000, 0x4200FF98 ] # bdnz fix
+      - [ be32, 0x00000000, 0x38000001 ] # li r0,1
+      - [ be32, 0x00000000, 0x3D6008D9 ] # lis r11,0x8d9
+      - [ be32, 0x00000000, 0x900B0004 ] # stw r0,0x4(r11) (built)
+      - [ be32, 0x00000000, 0xC02B0018 ] # lfs f1,0x18(r11) (AimConeAngle 30)
+      - [ be32, 0x00000000, 0xC04B001C ] # lfs f2,0x1c(r11) (AimConeAngleOffset 15)
+      - [ be32, 0x00000000, 0xC07A0000 ] # lfs f3,0(r26) (look x of this update, stored just before)
+      - [ be32, 0x00000000, 0xFC601A10 ] # fabs f3,f3
+      - [ be32, 0x00000000, 0xC0990000 ] # lfs f4,0(r25) (look y)
+      - [ be32, 0x00000000, 0xFC802210 ] # fabs f4,f4
+      - [ be32, 0x00000000, 0xFC041828 ] # fsub f0,f4,f3
+      - [ be32, 0x00000000, 0xFC60192E ] # fsel f3,f0,f4,f3 (max)
+      - [ be32, 0x00000000, 0xD06B000C ] # stfs f3,0xc(r11) (M, used by the softlock and aim factor caves)
+      - [ be32, 0x00000000, 0x480001A4 ] # b end (the table below is data, never executed)
+      - [ be32, 0x00000000, 0x00100005 ] # data at +0x10: 5 words
+      - [ be32, 0x00000000, 0x3C23D70A ]
+      - [ be32, 0x00000000, 0x3E99999A ]
+      - [ be32, 0x00000000, 0x41F00000 ]
+      - [ be32, 0x00000000, 0x41700000 ]
+      - [ be32, 0x00000000, 0x3F333333 ]
+      - [ be32, 0x00000000, 0x01100001 ] # data at +0x110: 1 words
+      - [ be32, 0x00000000, 0x00000005 ]
+      - [ be32, 0x00000000, 0x01240002 ] # data at +0x124: 2 words
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x42C80000 ]
+      - [ be32, 0x00000000, 0x01380003 ] # data at +0x138: 3 words
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x41EFA2D1 ]
+      - [ be32, 0x00000000, 0x3DB851EC ]
+      - [ be32, 0x00000000, 0x02040009 ] # data at +0x204: 9 words
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x40A00000 ]
+      - [ be32, 0x00000000, 0x3EAB851F ]
+      - [ be32, 0x00000000, 0x41EFA2D1 ]
+      - [ be32, 0x00000000, 0x3DB851EC ]
+      - [ be32, 0x00000000, 0x423C8BAC ]
+      - [ be32, 0x00000000, 0x3DE147AE ]
+      - [ be32, 0x00000000, 0x42700000 ]
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x02800004 ] # data at +0x280: 4 words
+      - [ be32, 0x00000000, 0xBE083126 ]
+      - [ be32, 0x00000000, 0xBC20DB20 ]
+      - [ be32, 0x00000000, 0x3A9891E1 ]
+      - [ be32, 0x00000000, 0x3D8DB228 ]
+      - [ be32, 0x00000000, 0x03100001 ] # data at +0x310: 1 words
+      - [ be32, 0x00000000, 0x00000004 ]
+      - [ be32, 0x00000000, 0x03240002 ] # data at +0x324: 2 words
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x03380004 ] # data at +0x338: 4 words
+      - [ be32, 0x00000000, 0x3F000000 ]
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x3C23D70A ]
+      - [ be32, 0x00000000, 0x00010000 ]
+      - [ be32, 0x00000000, 0x04040007 ] # data at +0x404: 7 words
+      - [ be32, 0x00000000, 0x3F000000 ]
+      - [ be32, 0x00000000, 0x3F19999A ]
+      - [ be32, 0x00000000, 0x3E800000 ]
+      - [ be32, 0x00000000, 0x3F333333 ]
+      - [ be32, 0x00000000, 0x3D4CCCCD ]
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x3C23D70A ]
+      - [ be32, 0x00000000, 0x04800003 ] # data at +0x480: 3 words
+      - [ be32, 0x00000000, 0xBED55555 ]
+      - [ be32, 0x00000000, 0xC0000003 ]
+      - [ be32, 0x00000000, 0xBE088888 ]
+      - [ be32, 0x00000000, 0x05100001 ] # data at +0x510: 1 words
+      - [ be32, 0x00000000, 0x00000004 ]
+      - [ be32, 0x00000000, 0x05240002 ] # data at +0x524: 2 words
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x42480000 ]
+      - [ be32, 0x00000000, 0x05340003 ] # data at +0x534: 3 words
+      - [ be32, 0x00000000, 0x41700000 ]
+      - [ be32, 0x00000000, 0x3F733333 ]
+      - [ be32, 0x00000000, 0x42480000 ]
+      - [ be32, 0x00000000, 0x06040006 ] # data at +0x604: 6 words
+      - [ be32, 0x00000000, 0x3F59999A ]
+      - [ be32, 0x00000000, 0x40A00000 ]
+      - [ be32, 0x00000000, 0x3F6B851F ]
+      - [ be32, 0x00000000, 0x41700000 ]
+      - [ be32, 0x00000000, 0x3F733333 ]
+      - [ be32, 0x00000000, 0x42480000 ]
+      - [ be32, 0x00000000, 0x06800003 ] # data at +0x680: 3 words
+      - [ be32, 0x00000000, 0x3C656040 ]
+      - [ be32, 0x00000000, 0x3B449B9A ]
+      - [ be32, 0x00000000, 0xBCDE5AB2 ]
+      - [ be32, 0x00000000, 0x07100001 ] # data at +0x710: 1 words
+      - [ be32, 0x00000000, 0x00000002 ]
+      - [ be32, 0x00000000, 0x07240002 ] # data at +0x724: 2 words
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x41200000 ]
+      - [ be32, 0x00000000, 0x07380004 ] # data at +0x738: 4 words
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x00000000 ]
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x01010000 ]
+      - [ be32, 0x00000000, 0x08040003 ] # data at +0x804: 3 words
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x41200000 ]
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x09100001 ] # data at +0x910: 1 words
+      - [ be32, 0x00000000, 0x00000003 ]
+      - [ be32, 0x00000000, 0x09240002 ] # data at +0x924: 2 words
+      - [ be32, 0x00000000, 0x41A00000 ]
+      - [ be32, 0x00000000, 0x42C80000 ]
+      - [ be32, 0x00000000, 0x09380004 ] # data at +0x938: 4 words
+      - [ be32, 0x00000000, 0x41200000 ]
+      - [ be32, 0x00000000, 0x42C80000 ]
+      - [ be32, 0x00000000, 0x00000000 ]
+      - [ be32, 0x00000000, 0x00010000 ]
+      - [ be32, 0x00000000, 0x0A040004 ] # data at +0xa04: 4 words
+      - [ be32, 0x00000000, 0x41200000 ]
+      - [ be32, 0x00000000, 0x42C60000 ]
+      - [ be32, 0x00000000, 0x41200000 ]
+      - [ be32, 0x00000000, 0x42C80000 ]
+      - [ be32, 0x00000000, 0x0A840001 ] # data at +0xa84: 1 words
+      - [ be32, 0x00000000, 0xC1200000 ]
+      - [ be32, 0x00000000, 0x00000000 ] # end of data
+      - [ be32, 0x002f0228, 0x60000000 ] # nop (lfs f1 AimConeAngle, done in the first cave)
+      - [ be32, 0x002f022c, 0x60000000 ] # nop (lfs f2 AimConeAngleOffset, done in the first cave)
+      - [ calloc, 0x002f0250, 8 ] # softlock cone
+      - [ be32, 0x00000000, 0xC026000C ] # original lfs f1
+      - [ be32, 0x00000000, 0xC0460010 ] # original lfs f2 (the next instruction is a nop)
+      - [ be32, 0x00000000, 0x3D8008D9 ] # lis r12,0x8d9 (patch data)
+      - [ be32, 0x00000000, 0x816C0000 ] # lwz r11,0x0(r12) (1 = player look)
+      - [ be32, 0x00000000, 0x2C0B0000 ] # cmpwi r11,0
+      - [ be32, 0x00000000, 0x4182000C ] # beq end
+      - [ be32, 0x00000000, 0xC02C0018 ] # lfs f1,0x18(r12) (SoftlockConeAngle 30)
+      - [ be32, 0x00000000, 0xC04C001C ] # lfs f2,0x1c(r12) (SoftlockConeAngleOffset 15)
+      - [ be32, 0x002f0254, 0x60000000 ] # nop (lfs f2 done in the cave)
+      - [ calloc, 0x002f0278, 6 ] # MaxSoftLockFactorAcceleration
+      - [ be32, 0x00000000, 0xC0840048 ] # lfs f4,0x48(r4) (original: MaxSoftLockFactorAcceleration)
+      - [ be32, 0x00000000, 0x3D8008D9 ] # lis r12,0x8d9 (patch data)
+      - [ be32, 0x00000000, 0x816C0000 ] # lwz r11,0x0(r12) (1 = player look)
+      - [ be32, 0x00000000, 0x2C0B0000 ] # cmpwi r11,0
+      - [ be32, 0x00000000, 0x41820008 ] # beq end
+      - [ be32, 0x00000000, 0xC08C0020 ] # lfs f4,0x20(r12) (0.7)
+      - [ calloc, 0x002efcc8, 6 ] # SoftlockDistanceCurve
+      - [ be32, 0x00000000, 0x839C0014 ] # lwz r28,0x14(r28) (original: SoftlockDistanceCurve)
+      - [ be32, 0x00000000, 0x3D8008D9 ] # lis r12,0x8d9 (patch data)
+      - [ be32, 0x00000000, 0x816C0000 ] # lwz r11,0x0(r12) (1 = player look)
+      - [ be32, 0x00000000, 0x2C0B0000 ] # cmpwi r11,0
+      - [ be32, 0x00000000, 0x41820008 ] # beq end
+      - [ be32, 0x00000000, 0x3B8C0100 ] # addi r28,r12,0x100 (Killzone 3 SoftlockDistanceCurve)
+      - [ calloc, 0x002efe38, 20 ] # SoftlockLookSpeedCurve
+      - [ be32, 0x00000000, 0x3D8008D9 ] # lis r12,0x8d9 (patch data)
+      - [ be32, 0x00000000, 0x816C0000 ] # lwz r11,0x0(r12) (1 = player look)
+      - [ be32, 0x00000000, 0x2C0B0000 ] # cmpwi r11,0
+      - [ be32, 0x00000000, 0x41820040 ] # beq end
+      - [ be32, 0x00000000, 0xC02C000C ] # lfs f1,0xc(r12) (M = max(abs(x), abs(y)))
+      - [ be32, 0x00000000, 0xC04100CC ] # lfs f2,0xcc(r1)
+      - [ be32, 0x00000000, 0xD04C0008 ] # stfs f2,0x8(r12) (output default)
+      - [ be32, 0x00000000, 0x386C0300 ] # addi r3,r12,0x300 (Killzone 3 SoftlockLookSpeedCurve)
+      - [ be32, 0x00000000, 0x38AC0008 ] # addi r5,r12,0x8 (output)
+      - [ be32, 0x00000000, 0x3D800066 ] # lis r12,0x66
+      - [ be32, 0x00000000, 0x618CBC08 ] # ori r12,r12,0xbc08 (curve evaluation, as used just before)
+      - [ be32, 0x00000000, 0x7D8903A6 ] # mtctr r12
+      - [ be32, 0x00000000, 0x4E800421 ] # bctrl
+      - [ be32, 0x00000000, 0x3D8008D9 ] # lis r12,0x8d9
+      - [ be32, 0x00000000, 0xC02C0008 ] # lfs f1,0x8(r12)
+      - [ be32, 0x00000000, 0xC04100CC ] # lfs f2,0xcc(r1) (distance curve value)
+      - [ be32, 0x00000000, 0xFC620828 ] # fsub f3,f2,f1
+      - [ be32, 0x00000000, 0xFC4308AE ] # fsel f2,f3,f2,f1 (max, as Killzone 3 0x87f554)
+      - [ be32, 0x00000000, 0xD04100CC ] # stfs f2,0xcc(r1)
+      - [ be32, 0x00000000, 0xC05D0000 ] # lfs f2,0(r29) (original)
+      - [ calloc, 0x002ef844, 7 ] # AimAssistDistanceCurve and AimAssistSpeedCurve
+      - [ be32, 0x00000000, 0x83BD0020 ] # lwz r29,0x20(r29) (original: AimAssistSpeedCurve; r28 = AimAssistDistanceCurve)
+      - [ be32, 0x00000000, 0x3D8008D9 ] # lis r12,0x8d9 (patch data)
+      - [ be32, 0x00000000, 0x816C0000 ] # lwz r11,0x0(r12) (1 = player look)
+      - [ be32, 0x00000000, 0x2C0B0000 ] # cmpwi r11,0
+      - [ be32, 0x00000000, 0x4182000C ] # beq end
+      - [ be32, 0x00000000, 0x3B8C0500 ] # addi r28,r12,0x500 (Killzone 3 AimAssistDistanceCurve)
+      - [ be32, 0x00000000, 0x3BAC0700 ] # addi r29,r12,0x700 (Killzone 3 AimAssistSpeedCurve)
+      - [ calloc, 0x002ef904, 13 ] # MinimalLookSpeedForAimAssist
+      - [ be32, 0x00000000, 0xEC2100B2 ] # fmuls f1,f1,f2 (original: aim assist factor)
+      - [ be32, 0x00000000, 0x3D8008D9 ] # lis r12,0x8d9 (patch data)
+      - [ be32, 0x00000000, 0x816C0000 ] # lwz r11,0x0(r12) (1 = player look)
+      - [ be32, 0x00000000, 0x2C0B0000 ] # cmpwi r11,0
+      - [ be32, 0x00000000, 0x41820024 ] # beq end
+      - [ be32, 0x00000000, 0xC04C0010 ] # lfs f2,0x10(r12) (0.01)
+      - [ be32, 0x00000000, 0xFC1E1000 ] # fcmpu cr0,f30,f2 (f30 = target speed)
+      - [ be32, 0x00000000, 0x40800018 ] # bge end
+      - [ be32, 0x00000000, 0xC04C000C ] # lfs f2,0xc(r12) (M = max(abs(x), abs(y)))
+      - [ be32, 0x00000000, 0xC06C0014 ] # lfs f3,0x14(r12) (0.3)
+      - [ be32, 0x00000000, 0xFC021800 ] # fcmpu cr0,f2,f3
+      - [ be32, 0x00000000, 0x40800008 ] # bge end
+      - [ be32, 0x00000000, 0xFC210828 ] # fsub f1,f1,f1 (0)
+      - [ calloc, 0x001742b8, 6 ] # ZoomAssist AssistCurve
+      - [ be32, 0x00000000, 0x80B90040 ] # lwz r5,0x40(r25) (original: ZoomAssist AssistCurve)
+      - [ be32, 0x00000000, 0x3D8008D9 ] # lis r12,0x8d9
+      - [ be32, 0x00000000, 0x816C0004 ] # lwz r11,0x4(r12)
+      - [ be32, 0x00000000, 0x2C0B0000 ] # cmpwi r11,0
+      - [ be32, 0x00000000, 0x41820008 ] # beq end
+      - [ be32, 0x00000000, 0x38AC0900 ] # addi r5,r12,0x900 (Killzone 3 ZoomAssist AssistCurve)
+      - [ calloc, 0x002eff1c, 6 ] # aim assist target search range
+      - [ be32, 0x00000000, 0x8339001C ] # lwz r25,0x1c(r25) (original: AimAssistDistanceCurve, range of the aim assist target search)
+      - [ be32, 0x00000000, 0x3D8008D9 ] # lis r12,0x8d9 (patch data)
+      - [ be32, 0x00000000, 0x816C0000 ] # lwz r11,0x0(r12) (1 = player look)
+      - [ be32, 0x00000000, 0x2C0B0000 ] # cmpwi r11,0
+      - [ be32, 0x00000000, 0x41820008 ] # beq end
+      - [ be32, 0x00000000, 0x3B2C0500 ] # addi r25,r12,0x500 (Killzone 3 AimAssistDistanceCurve)
+  "Killzone 3 Aim Lag":
+    Games: *kz2_disc129title
+    Author: "digant73"
+    Notes: "While aiming down the sights, turning the view moves the aim lag spring like in Killzone 3 (rotation factor limited to 0.5, the Killzone 2 value is 2.0 for most weapons) so the sights follow the view more closely. Not aiming is unchanged. Moving while aiming is unchanged."
+    Patch Version: 1.0
+    Patch:
+      - [ calloc, 0x00190eb8, 12 ] # lfs f30,0x3c(r29) -> AimLagAimFactor, limited to 0.5 while the weapon zoom level is not 0
+      - [ be32, 0x00000000, 0xC3DD003C ] # lfs f30,0x3c(r29) (original: AimLagAimFactor of the current ZoomSetting)
+      - [ be32, 0x00000000, 0x809F0084 ] # lwz r4,0x84(r31) (weapon)
+      - [ be32, 0x00000000, 0x2C040000 ] # cmpwi r4,0
+      - [ be32, 0x00000000, 0x41820024 ] # beq end
+      - [ be32, 0x00000000, 0x80840188 ] # lwz r4,0x188(r4) (weapon zoom level)
+      - [ be32, 0x00000000, 0x2C040000 ] # cmpwi r4,0
+      - [ be32, 0x00000000, 0x41820018 ] # beq end (not aiming: factor unchanged)
+      - [ be32, 0x00000000, 0x3C800004 ] # lis r4,0x4
+      - [ be32, 0x00000000, 0xC00438A0 ] # lfs f0,0x38a0(r4) (constant 0.5 in the executable)
+      - [ be32, 0x00000000, 0xFC1E0000 ] # fcmpu cr0,f30,f0
+      - [ be32, 0x00000000, 0x40810008 ] # ble end
+      - [ be32, 0x00000000, 0xFFC00090 ] # fmr f30,f0 (aiming: AimLagAimFactor limited to 0.5 like Killzone 3)
   "Killzone 3 Look Acceleration":
     Games: *kz2_disc129title
     Author: "digant73"
-    Notes: "The view rotation starts and speeds up like in Killzone 3: a fast start that eases in, instead of a linear ramp. Has no effect together with Disable Look Acceleration."
+    Notes: "The view rotation starts and speeds up like in Killzone 3: a fast start that eases in, instead of a linear ramp. In cover it uses the Killzone 3 cover ramp. Has no effect together with Disable Look Acceleration."
+    Patch Version: 1.1
+    Patch:
+      - [ alloc, 0x08D00000, 0x10000 ] # zero filled memory for the two curve objects and the cover flag (address % 3 == 0: writable)
+      - [ calloc, 0x002eef28, 93 ] # lwz r27,0x18(r27) -> r27 = Killzone 3 player or cover delay curve object, built by this code on first use
+      - [ be32, 0x00000000, 0x3F6008D0 ] # lis r27,0x8d0 (curve object with the Killzone 3 player delay curve, used instead of the resource DelayCurve)
+      - [ be32, 0x00000000, 0x819B0010 ] # lwz r12,0x10(r27) (point count, written last)
+      - [ be32, 0x00000000, 0x2C0C0000 ] # cmpwi r12,0
+      - [ be32, 0x00000000, 0x40820044 ] # bne built (already built; the patch engine cannot write data into alloc memory, so the code copies both curves once)
+      - [ be32, 0x00000000, 0x48000005 ] # bl there (to the next instruction: lr = its address)
+      - [ be32, 0x00000000, 0x7D8802A6 ] # mflr r12
+      - [ be32, 0x00000000, 0x398C0050 ] # addi r12,r12,(tdata - there) (table at the end of the cave)
+      - [ be32, 0x00000000, 0x800C0000 ] # lwz r0,0(r12) (header: offset * 0x10000 + count)
+      - [ be32, 0x00000000, 0x2C000000 ] # cmpwi r0,0
+      - [ be32, 0x00000000, 0x4182002C ] # beq tdone
+      - [ be32, 0x00000000, 0x540B843E ] # srwi r11,r0,16
+      - [ be32, 0x00000000, 0x3D6B08D0 ] # addis r11,r11,0x8d0 (destination)
+      - [ be32, 0x00000000, 0x5400043E ] # clrlwi r0,r0,16 (count)
+      - [ be32, 0x00000000, 0x7C0903A6 ] # mtctr r0
+      - [ be32, 0x00000000, 0x840C0004 ] # lwzu r0,4(r12)
+      - [ be32, 0x00000000, 0x900B0000 ] # stw r0,0(r11)
+      - [ be32, 0x00000000, 0x396B0004 ] # addi r11,r11,4
+      - [ be32, 0x00000000, 0x4200FFF4 ] # bdnz tcopy
+      - [ be32, 0x00000000, 0x398C0004 ] # addi r12,r12,4
+      - [ be32, 0x00000000, 0x4BFFFFD0 ] # b tnext
+      - [ be32, 0x00000000, 0x819B0300 ] # lwz r12,0x300(r27) (1 = the player look uses the cover JoystickSettings)
+      - [ be32, 0x00000000, 0x2C0C0000 ] # cmpwi r12,0
+      - [ be32, 0x00000000, 0x4182011C ] # beq end
+      - [ be32, 0x00000000, 0x3B7B0400 ] # addi r27,r27,0x400 (curve object with the Killzone 3 cover delay curve)
+      - [ be32, 0x00000000, 0x48000114 ] # b end (the table below is data, never executed)
+      - [ be32, 0x00000000, 0x00140002 ] # data at +0x14: 2 words
+      - [ be32, 0x00000000, 0x08D00100 ]
+      - [ be32, 0x00000000, 0x00000004 ]
+      - [ be32, 0x00000000, 0x00240002 ] # data at +0x24: 2 words
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x40000000 ]
+      - [ be32, 0x00000000, 0x00340002 ] # data at +0x34: 2 words
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x00440001 ] # data at +0x44: 1 words
+      - [ be32, 0x00000000, 0x01000000 ]
+      - [ be32, 0x00000000, 0x00540003 ] # data at +0x54: 3 words
+      - [ be32, 0x00000000, 0x00000004 ]
+      - [ be32, 0x00000000, 0x08D00100 ]
+      - [ be32, 0x00000000, 0x00000004 ]
+      - [ be32, 0x00000000, 0x00680005 ] # data at +0x68: 5 words
+      - [ be32, 0x00000000, 0x00000003 ]
+      - [ be32, 0x00000000, 0x08D00140 ]
+      - [ be32, 0x00000000, 0x00000003 ]
+      - [ be32, 0x00000000, 0x00000000 ]
+      - [ be32, 0x00000000, 0xFFFFFFFF ]
+      - [ be32, 0x00000000, 0x01080006 ] # data at +0x108: 6 words
+      - [ be32, 0x00000000, 0x3CA3D70A ]
+      - [ be32, 0x00000000, 0x3ECCCCCD ]
+      - [ be32, 0x00000000, 0x3E051EB8 ]
+      - [ be32, 0x00000000, 0x3F400000 ]
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x01400003 ] # data at +0x140: 3 words
+      - [ be32, 0x00000000, 0x41A00000 ]
+      - [ be32, 0x00000000, 0x404BA2E9 ]
+      - [ be32, 0x00000000, 0x3E93205E ]
+      - [ be32, 0x00000000, 0x04100003 ] # data at +0x410: 3 words
+      - [ be32, 0x00000000, 0x00000004 ]
+      - [ be32, 0x00000000, 0x08D00500 ]
+      - [ be32, 0x00000000, 0x00000004 ]
+      - [ be32, 0x00000000, 0x04240002 ] # data at +0x424: 2 words
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x40000000 ]
+      - [ be32, 0x00000000, 0x04340002 ] # data at +0x434: 2 words
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x04440001 ] # data at +0x444: 1 words
+      - [ be32, 0x00000000, 0x01000000 ]
+      - [ be32, 0x00000000, 0x04540003 ] # data at +0x454: 3 words
+      - [ be32, 0x00000000, 0x00000004 ]
+      - [ be32, 0x00000000, 0x08D00500 ]
+      - [ be32, 0x00000000, 0x00000004 ]
+      - [ be32, 0x00000000, 0x04680005 ] # data at +0x468: 5 words
+      - [ be32, 0x00000000, 0x00000003 ]
+      - [ be32, 0x00000000, 0x08D00540 ]
+      - [ be32, 0x00000000, 0x00000003 ]
+      - [ be32, 0x00000000, 0x00000000 ]
+      - [ be32, 0x00000000, 0xFFFFFFFF ]
+      - [ be32, 0x00000000, 0x05080006 ] # data at +0x508: 6 words
+      - [ be32, 0x00000000, 0x3D944425 ]
+      - [ be32, 0x00000000, 0x3EF0E582 ]
+      - [ be32, 0x00000000, 0x3E43A7DB ]
+      - [ be32, 0x00000000, 0x3F47007A ]
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x05400003 ] # data at +0x540: 3 words
+      - [ be32, 0x00000000, 0x40CFF809 ]
+      - [ be32, 0x00000000, 0x40257B3A ]
+      - [ be32, 0x00000000, 0x3E8CEC1C ]
+      - [ be32, 0x00000000, 0x00100001 ] # data at +0x10: 1 words
+      - [ be32, 0x00000000, 0x00000004 ]
+      - [ be32, 0x00000000, 0x00000000 ] # end of data
+      - [ calloc, 0x00173f84, 15 ] # ori r26,r3,0 in the player look update -> cover flag = JoystickSettings override is LnP_JoystickSettings
+      - [ be32, 0x00000000, 0x607A0000 ] # ori r26,r3,0 (original: JoystickSettings override from the soldier vfunc 0x230, 0 = none)
+      - [ be32, 0x00000000, 0x39800000 ] # li r12,0
+      - [ be32, 0x00000000, 0x2C030000 ] # cmpwi r3,0
+      - [ be32, 0x00000000, 0x41820028 ] # beq store
+      - [ be32, 0x00000000, 0x81630008 ] # lwz r11,8(r3) (resource name string)
+      - [ be32, 0x00000000, 0x2C0B0000 ] # cmpwi r11,0
+      - [ be32, 0x00000000, 0x4182001C ] # beq store
+      - [ be32, 0x00000000, 0x816B0010 ] # lwz r11,0x10(r11) (name characters 0..3)
+      - [ be32, 0x00000000, 0x3C004C6E ] # lis r0,0x4c6e
+      - [ be32, 0x00000000, 0x6000505F ] # ori r0,r0,0x505f ("LnP_": cover JoystickSettings)
+      - [ be32, 0x00000000, 0x7C0B0000 ] # cmpw r11,r0
+      - [ be32, 0x00000000, 0x40820008 ] # bne store
+      - [ be32, 0x00000000, 0x39800001 ] # li r12,1
+      - [ be32, 0x00000000, 0x3D6008D0 ] # lis r11,0x8d0
+      - [ be32, 0x00000000, 0x918B0300 ] # stw r12,0x300(r11) (cover flag read by the delay filter)
+  "Killzone 3 Look Curves":
+    Games: *kz2_disc129title
+    Author: "digant73"
+    Notes: "Replaces the look stick response curve with the Killzone 3 one, on foot and in cover (cover has its own, slower curve in both games). Smaller stick movements give finer view control, full speed only near full stick tilt. Also used when the High Precision option is on (Killzone 3 has a single curve)."
     Patch Version: 1.0
     Patch:
-      - [ alloc, 0x08D00000, 0x10000 ] # zero filled memory for the curve object (address % 3 == 0: writable)
-      - [ calloc, 0x002eef28, 60 ] # lwz r27,0x18(r27) -> r27 = curve object, built by this code on first use
-      - [ be32, 0x00000000, 0x3F6008D0 ] # lis r27,0x8d0 (curve object with the Killzone 3 player delay curve, used instead of the resource DelayCurve)
-      - [ be32, 0x00000000, 0x819B0010 ] # lwz r12,0x10(r27) (point count)
+      - [ alloc, 0x08D60000, 0x10000 ] # zero filled memory for the two curve objects (address % 3 == 0: writable)
+      - [ calloc, 0x0008206c, 152 ] # lwz r3,0xc(r28) -> Killzone 3 LookCurve for DefaultJoystickSettings and LnP_JoystickSettings
+      - [ be32, 0x00000000, 0x807C000C ] # lwz r3,0xc(r28) (original: LookCurve of the JoystickSettings)
+      - [ be32, 0x00000000, 0x3D6008D6 ] # lis r11,0x8d6
+      - [ be32, 0x00000000, 0x800B0010 ] # lwz r0,0x10(r11) (point count of the first curve, written last)
+      - [ be32, 0x00000000, 0x2C000000 ] # cmpwi r0,0
+      - [ be32, 0x00000000, 0x40820044 ] # bne sel (already built; the patch engine cannot write data into alloc memory, so the code copies both curves once)
+      - [ be32, 0x00000000, 0x48000005 ] # bl there (to the next instruction: lr = its address)
+      - [ be32, 0x00000000, 0x7D8802A6 ] # mflr r12
+      - [ be32, 0x00000000, 0x398C00A8 ] # addi r12,r12,(tdata - there) (table at the end of the cave)
+      - [ be32, 0x00000000, 0x800C0000 ] # lwz r0,0(r12) (header: offset * 0x10000 + count)
+      - [ be32, 0x00000000, 0x2C000000 ] # cmpwi r0,0
+      - [ be32, 0x00000000, 0x4182002C ] # beq tdone
+      - [ be32, 0x00000000, 0x540B843E ] # srwi r11,r0,16
+      - [ be32, 0x00000000, 0x3D6B08D6 ] # addis r11,r11,0x8d6 (destination)
+      - [ be32, 0x00000000, 0x5400043E ] # clrlwi r0,r0,16 (count)
+      - [ be32, 0x00000000, 0x7C0903A6 ] # mtctr r0
+      - [ be32, 0x00000000, 0x840C0004 ] # lwzu r0,4(r12)
+      - [ be32, 0x00000000, 0x900B0000 ] # stw r0,0(r11)
+      - [ be32, 0x00000000, 0x396B0004 ] # addi r11,r11,4
+      - [ be32, 0x00000000, 0x4200FFF4 ] # bdnz tcopy
+      - [ be32, 0x00000000, 0x398C0004 ] # addi r12,r12,4
+      - [ be32, 0x00000000, 0x4BFFFFD0 ] # b tnext
+      - [ be32, 0x00000000, 0x819C0008 ] # lwz r12,8(r28) (resource name string)
       - [ be32, 0x00000000, 0x2C0C0000 ] # cmpwi r12,0
-      - [ be32, 0x00000000, 0x408200E4 ] # bne end (already built; the patch engine cannot write data into alloc memory, so the code builds it once)
-      - [ be32, 0x00000000, 0x3D8008D0 ] # lis r12,0x8d0
-      - [ be32, 0x00000000, 0x618C0100 ] # ori r12,r12,0x100
-      - [ be32, 0x00000000, 0x919B0014 ] # stw r12,0x14(r27) (points)
-      - [ be32, 0x00000000, 0x39800004 ] # li r12,4
-      - [ be32, 0x00000000, 0x919B0018 ] # stw r12,0x18(r27) (capacity)
-      - [ be32, 0x00000000, 0x3D803F80 ] # lis r12,0x3f80
-      - [ be32, 0x00000000, 0x919B0024 ] # stw r12,0x24(r27) (max value 1.0)
-      - [ be32, 0x00000000, 0x3D804000 ] # lis r12,0x4000
-      - [ be32, 0x00000000, 0x919B0028 ] # stw r12,0x28(r27) (2.0)
-      - [ be32, 0x00000000, 0x3D803F80 ] # lis r12,0x3f80
-      - [ be32, 0x00000000, 0x919B0034 ] # stw r12,0x34(r27) (1.0)
-      - [ be32, 0x00000000, 0x3D803F80 ] # lis r12,0x3f80
-      - [ be32, 0x00000000, 0x919B0038 ] # stw r12,0x38(r27) (1.0)
-      - [ be32, 0x00000000, 0x3D800100 ] # lis r12,0x100
-      - [ be32, 0x00000000, 0x919B0044 ] # stw r12,0x44(r27)
-      - [ be32, 0x00000000, 0x39800004 ] # li r12,4
-      - [ be32, 0x00000000, 0x919B0054 ] # stw r12,0x54(r27) (interpolator (+0x50, type 0 = linear): point count)
-      - [ be32, 0x00000000, 0x3D8008D0 ] # lis r12,0x8d0
-      - [ be32, 0x00000000, 0x618C0100 ] # ori r12,r12,0x100
-      - [ be32, 0x00000000, 0x919B0058 ] # stw r12,0x58(r27) (interpolator points)
-      - [ be32, 0x00000000, 0x39800004 ] # li r12,4
-      - [ be32, 0x00000000, 0x919B005C ] # stw r12,0x5c(r27)
-      - [ be32, 0x00000000, 0x39800003 ] # li r12,3
-      - [ be32, 0x00000000, 0x919B0068 ] # stw r12,0x68(r27) (segment count)
-      - [ be32, 0x00000000, 0x3D8008D0 ] # lis r12,0x8d0
-      - [ be32, 0x00000000, 0x618C0140 ] # ori r12,r12,0x140
-      - [ be32, 0x00000000, 0x919B006C ] # stw r12,0x6c(r27) (segment slopes)
-      - [ be32, 0x00000000, 0x39800003 ] # li r12,3
-      - [ be32, 0x00000000, 0x919B0070 ] # stw r12,0x70(r27)
-      - [ be32, 0x00000000, 0x3980FFFF ] # li r12,-1
-      - [ be32, 0x00000000, 0x919B0078 ] # stw r12,0x78(r27) (cached segment index (none))
-      - [ be32, 0x00000000, 0x3D803CA3 ] # lis r12,0x3ca3
-      - [ be32, 0x00000000, 0x618CD70A ] # ori r12,r12,0xd70a
-      - [ be32, 0x00000000, 0x919B0108 ] # stw r12,0x108(r27) (point (0.02, 0.4))
-      - [ be32, 0x00000000, 0x3D803ECC ] # lis r12,0x3ecc
-      - [ be32, 0x00000000, 0x618CCCCD ] # ori r12,r12,0xcccd
-      - [ be32, 0x00000000, 0x919B010C ] # stw r12,0x10c(r27)
-      - [ be32, 0x00000000, 0x3D803E05 ] # lis r12,0x3e05
-      - [ be32, 0x00000000, 0x618C1EB8 ] # ori r12,r12,0x1eb8
-      - [ be32, 0x00000000, 0x919B0110 ] # stw r12,0x110(r27) (point (0.13, 0.75))
-      - [ be32, 0x00000000, 0x3D803F40 ] # lis r12,0x3f40
-      - [ be32, 0x00000000, 0x919B0114 ] # stw r12,0x114(r27)
-      - [ be32, 0x00000000, 0x3D803F80 ] # lis r12,0x3f80
-      - [ be32, 0x00000000, 0x919B0118 ] # stw r12,0x118(r27) (point (1, 1))
-      - [ be32, 0x00000000, 0x3D803F80 ] # lis r12,0x3f80
-      - [ be32, 0x00000000, 0x919B011C ] # stw r12,0x11c(r27)
-      - [ be32, 0x00000000, 0x3D8041A0 ] # lis r12,0x41a0
-      - [ be32, 0x00000000, 0x919B0140 ] # stw r12,0x140(r27) (slope 20.0)
-      - [ be32, 0x00000000, 0x3D80404B ] # lis r12,0x404b
-      - [ be32, 0x00000000, 0x618CA2E9 ] # ori r12,r12,0xa2e9
-      - [ be32, 0x00000000, 0x919B0144 ] # stw r12,0x144(r27) (slope 3.1818182)
-      - [ be32, 0x00000000, 0x3D803E93 ] # lis r12,0x3e93
-      - [ be32, 0x00000000, 0x618C205E ] # ori r12,r12,0x205e
-      - [ be32, 0x00000000, 0x919B0148 ] # stw r12,0x148(r27) (slope 0.2873563)
-      - [ be32, 0x00000000, 0x39800004 ] # li r12,4
-      - [ be32, 0x00000000, 0x919B0010 ] # stw r12,0x10(r27) (point count (last: the object is complete))
+      - [ be32, 0x00000000, 0x41820204 ] # beq end
+      - [ be32, 0x00000000, 0x816C0010 ] # lwz r11,0x10(r12) (name characters 0..3)
+      - [ be32, 0x00000000, 0x818C0014 ] # lwz r12,0x14(r12) (name characters 4..7)
+      - [ be32, 0x00000000, 0x3C004465 ] # lis r0,0x4465
+      - [ be32, 0x00000000, 0x60006661 ] # ori r0,r0,0x6661 ("Defa")
+      - [ be32, 0x00000000, 0x7C0B0000 ] # cmpw r11,r0
+      - [ be32, 0x00000000, 0x4082001C ] # bne lnp
+      - [ be32, 0x00000000, 0x3C00756C ] # lis r0,0x756c
+      - [ be32, 0x00000000, 0x6000744A ] # ori r0,r0,0x744a ("ultJ": DefaultJoystickSettings)
+      - [ be32, 0x00000000, 0x7C0C0000 ] # cmpw r12,r0
+      - [ be32, 0x00000000, 0x408201DC ] # bne end
+      - [ be32, 0x00000000, 0x3D8008D6 ] # lis r12,0x8d6 (Killzone 3 DefaultJoystickSettings LookCurve)
+      - [ be32, 0x00000000, 0x4800001C ] # b use
+      - [ be32, 0x00000000, 0x3C004C6E ] # lis r0,0x4c6e
+      - [ be32, 0x00000000, 0x6000505F ] # ori r0,r0,0x505f ("LnP_": cover JoystickSettings)
+      - [ be32, 0x00000000, 0x7C0B0000 ] # cmpw r11,r0
+      - [ be32, 0x00000000, 0x408201C4 ] # bne end (other JoystickSettings: unchanged)
+      - [ be32, 0x00000000, 0x3D8008D6 ] # lis r12,0x8d6
+      - [ be32, 0x00000000, 0x398C0400 ] # addi r12,r12,0x400 (Killzone 3 LnP_JoystickSettings LookCurve)
+      - [ be32, 0x00000000, 0x61830000 ] # ori r3,r12,0 (the Killzone 3 curve, also when the alternative look curve option is on)
+      - [ be32, 0x00000000, 0x38800000 ] # li r4,0
+      - [ be32, 0x00000000, 0x3D800008 ] # lis r12,0x8
+      - [ be32, 0x00000000, 0x618C20B8 ] # ori r12,r12,0x20b8
+      - [ be32, 0x00000000, 0x7D8903A6 ] # mtctr r12
+      - [ be32, 0x00000000, 0x4E800420 ] # bctr (to 0x820b8: fmr f1,f31 then the curve evaluation)
+      - [ be32, 0x00000000, 0x00140002 ] # data at +0x14: 2 words
+      - [ be32, 0x00000000, 0x08D60100 ]
+      - [ be32, 0x00000000, 0x0000000B ]
+      - [ be32, 0x00000000, 0x00240002 ] # data at +0x24: 2 words
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x00340002 ] # data at +0x34: 2 words
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x00440001 ] # data at +0x44: 1 words
+      - [ be32, 0x00000000, 0x01000000 ]
+      - [ be32, 0x00000000, 0x00540003 ] # data at +0x54: 3 words
+      - [ be32, 0x00000000, 0x0000000B ]
+      - [ be32, 0x00000000, 0x08D60100 ]
+      - [ be32, 0x00000000, 0x0000000B ]
+      - [ be32, 0x00000000, 0x00680005 ] # data at +0x68: 5 words
+      - [ be32, 0x00000000, 0x0000000A ]
+      - [ be32, 0x00000000, 0x08D60180 ]
+      - [ be32, 0x00000000, 0x0000000A ]
+      - [ be32, 0x00000000, 0x00000000 ]
+      - [ be32, 0x00000000, 0xFFFFFFFF ]
+      - [ be32, 0x00000000, 0x01080014 ] # data at +0x108: 20 words
+      - [ be32, 0x00000000, 0x3E800000 ]
+      - [ be32, 0x00000000, 0x3C1374BC ]
+      - [ be32, 0x00000000, 0x3EC00000 ]
+      - [ be32, 0x00000000, 0x3CB851EC ]
+      - [ be32, 0x00000000, 0x3F000000 ]
+      - [ be32, 0x00000000, 0x3D47AE14 ]
+      - [ be32, 0x00000000, 0x3F200000 ]
+      - [ be32, 0x00000000, 0x3DC00000 ]
+      - [ be32, 0x00000000, 0x3F3D70A4 ]
+      - [ be32, 0x00000000, 0x3E1D70A4 ]
+      - [ be32, 0x00000000, 0x3F570A3D ]
+      - [ be32, 0x00000000, 0x3E75C28F ]
+      - [ be32, 0x00000000, 0x3F67AE14 ]
+      - [ be32, 0x00000000, 0x3EACCCCD ]
+      - [ be32, 0x00000000, 0x3F733333 ]
+      - [ be32, 0x00000000, 0x3EE66666 ]
+      - [ be32, 0x00000000, 0x3F7FBE77 ]
+      - [ be32, 0x00000000, 0x3F400000 ]
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x0180000A ] # data at +0x180: 10 words
+      - [ be32, 0x00000000, 0x3D1374BC ]
+      - [ be32, 0x00000000, 0x3DDD2F1C ]
+      - [ be32, 0x00000000, 0x3E570A3C ]
+      - [ be32, 0x00000000, 0x3EB851EC ]
+      - [ be32, 0x00000000, 0x3F0590B2 ]
+      - [ be32, 0x00000000, 0x3F5CCCD1 ]
+      - [ be32, 0x00000000, 0x3FC00002 ]
+      - [ be32, 0x00000000, 0x401FFFFA ]
+      - [ be32, 0x00000000, 0x40C3EB14 ]
+      - [ be32, 0x00000000, 0x437A00D3 ]
+      - [ be32, 0x00000000, 0x04100003 ] # data at +0x410: 3 words
+      - [ be32, 0x00000000, 0x00000009 ]
+      - [ be32, 0x00000000, 0x08D60500 ]
+      - [ be32, 0x00000000, 0x00000009 ]
+      - [ be32, 0x00000000, 0x04240002 ] # data at +0x424: 2 words
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x04340002 ] # data at +0x434: 2 words
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x3F000000 ]
+      - [ be32, 0x00000000, 0x04440001 ] # data at +0x444: 1 words
+      - [ be32, 0x00000000, 0x01000000 ]
+      - [ be32, 0x00000000, 0x04540003 ] # data at +0x454: 3 words
+      - [ be32, 0x00000000, 0x00000009 ]
+      - [ be32, 0x00000000, 0x08D60500 ]
+      - [ be32, 0x00000000, 0x00000009 ]
+      - [ be32, 0x00000000, 0x04680005 ] # data at +0x468: 5 words
+      - [ be32, 0x00000000, 0x00000008 ]
+      - [ be32, 0x00000000, 0x08D60580 ]
+      - [ be32, 0x00000000, 0x00000008 ]
+      - [ be32, 0x00000000, 0x00000000 ]
+      - [ be32, 0x00000000, 0xFFFFFFFF ]
+      - [ be32, 0x00000000, 0x05080010 ] # data at +0x508: 16 words
+      - [ be32, 0x00000000, 0x3E800000 ]
+      - [ be32, 0x00000000, 0x3BE51CE5 ]
+      - [ be32, 0x00000000, 0x3EBF5F0B ]
+      - [ be32, 0x00000000, 0x3C9BA0A5 ]
+      - [ be32, 0x00000000, 0x3F05230C ]
+      - [ be32, 0x00000000, 0x3D133D95 ]
+      - [ be32, 0x00000000, 0x3F2F44F6 ]
+      - [ be32, 0x00000000, 0x3D96E900 ]
+      - [ be32, 0x00000000, 0x3F56616B ]
+      - [ be32, 0x00000000, 0x3E03FB37 ]
+      - [ be32, 0x00000000, 0x3F6BB42D ]
+      - [ be32, 0x00000000, 0x3E536C9C ]
+      - [ be32, 0x00000000, 0x3F7988A0 ]
+      - [ be32, 0x00000000, 0x3EA30143 ]
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x3F000000 ]
+      - [ be32, 0x00000000, 0x05800008 ] # data at +0x580: 8 words
+      - [ be32, 0x00000000, 0x3CE51CE5 ]
+      - [ be32, 0x00000000, 0x3DC6A671 ]
+      - [ be32, 0x00000000, 0x3DED48FF ]
+      - [ be32, 0x00000000, 0x3E6ACF39 ]
+      - [ be32, 0x00000000, 0x3EB8FEA5 ]
+      - [ be32, 0x00000000, 0x3F6E70F8 ]
+      - [ be32, 0x00000000, 0x400490DB ]
+      - [ be32, 0x00000000, 0x40E61A88 ]
+      - [ be32, 0x00000000, 0x00100001 ] # data at +0x10: 1 words
+      - [ be32, 0x00000000, 0x0000000B ]
+      - [ be32, 0x00000000, 0x00000000 ] # end of data
   "Killzone 3 Sprint Look Speed":
     Games: *kz2_disc129title
     Author: "digant73"
@@ -58707,6 +59269,219 @@ PPU-3a4e272eff128f7fa40bf722961a0c6de81bfc5a:
       - [ be32, 0x001742e0, 0xC04438A0 ] # lfs f2,0x268(r4) -> lfs f2,0x438a0 (constant 0.5 instead of SoldierResource SprintAimSpeedFactor 0.38, look x)
       - [ be32, 0x001742f4, 0x3CC00004 ] # lwz r6,0xc4(r30) -> lis r6,4
       - [ be32, 0x001742f8, 0xC02638A0 ] # lfs f1,0x268(r6) -> lfs f1,0x438a0 (constant 0.5, look y)
+  "Logic Rate":
+    Games: *kz2_disc129title
+    Author: "digant73"
+    Notes: "Runs the game logic at the selected rate instead of 15 updates per second: 60 Hz (the controls react up to four times as fast and the view moves on every frame above 30 FPS; physics at 60 Hz), 30 Hz (default: twice as fast, as Killzone 3) or 15 Hz (the original rate, through the same code); at 30 and 15 Hz the physics keeps its original 30 Hz step. Below the selected rate in FPS the logic runs one longer update per frame (whole steps of the rate, up to 1/15 s) instead of slowing down, so the game keeps its real speed down to 15 FPS. Timers, animations, characters and scripted sequences keep their real speed. Animated characters are drawn with a smooth pose (it follows the current pose over about 1/15 s instead of being blended between the last two logic updates), and the foot placement IK keeps its 15 Hz smoothing and pelvis gain, so walking on stairs looks as at the original rate. Higher rates need more CPU."
+    Configurable Values:
+      "Logic Rate (Hz)":
+        Type: long_enum
+        Value: 30
+        Allowed Values:
+          "15 Hz": 15
+          "30 Hz": 30
+          "60 Hz": 60
+    Patch Version: 1.0
+    Patch:
+      # ==== Shared state ====
+      - [ alloc, 0x08DF0000, 0x10000 ] # drawn pose smoothing state: 2048 slots of 8 bytes (rep, render time of its last blend); logic rate state V at +0x7f00 (update decision)
+      # ==== Update decision: variable step in whole steps of the selected rate, up to 1/15 s ====
+      - [ be32, 0x00f3b454, 0x3C888889 ] # fixed logic step 1/15 s -> 1/60 s (original 0x3D888889)
+      - [ be32, 0x002578c0, 0x3C888889 ] # world time per logic update 1/30 s -> 1/60 s
+      - [ be32, 0x00257b48, 0x48000054 ] # b 0x257b9c (was ble): the frame time clamp after the consecutive update limit (timer = previous + one world step, a slow down) is skipped; the gap limit below already bounds an update to 4 / 60 s
+      - [ be32, 0x00257ba8, 0x3C6000C3 ] # lis r3,0xc3 (was lis r3,0xf4)
+      - [ be32, 0x00257bb0, 0x3863A7A0 ] # addi r3,r3,-0x5860 (was -0x4bac): the timer may run at most 0.067 s (read-only table value 0xc2a7a0) ahead of the next logic time instead of one step, so with updates started only when due one update can cover 4 / 60 s and the game keeps real speed down to 15 FPS
+      - [ be32, 0x00257be4, 0x3C6000C3 ] # lis r3,0xc3 (was lis r3,0xf4)
+      - [ be32, 0x00257bec, 0x3863A7A0 ] # addi r3,r3,-0x5860 (was -0x4bac): frame time in microseconds of a frame limited there = 0.067 s
+      - [ calloc, 0x00257d3c, 52 ] # fcmpu cr0,f1,f2 (update decision: timer >= logic time) -> variable step: no update while the timer is before the logic time (an update started early would put the logic ahead of the render time, which the representation extrapolation clamps to 0, a jerk); n = q * (1 + whole steps of the selected rate the timer is past the logic time), q = 60 / rate sixtieths of a second, at most 4 (the gap limit keeps the timer within 0.067 s; the clamp also covers the budget path, which moves the timer by one step per frame); the step n / 60 is written to the logic step 0xf3b454 (the scheduler adds it to the logic time after the update) and the state block V is filled
+      - [ be32, 0x00000000, 0xFC011000 ] # fcmpu cr0,f1,f2 (original instruction)
+      - [ be32, 0x00000000, 0x418000CC ] # blt -> 52 (no update: cr0 lt, the original blt skips the update)
+      - [ be32, 0x00000000, 0xEC611028 ] # fsubs f3,f1,f2
+      - [ be32, 0x00000000, 0xECA3E024 ] # fdivs f5,f3,f28 (f28 = 1/60)
+      - [ be32, 0x00000000, 0xFC00281E ] # fctiwz f0,f5 (round toward zero: whole steps past the logic time)
+      - [ be32, 0x00000000, 0xD80100B0 ] # stfd f0,0xb0(r1)
+      - [ be32, 0x00000000, 0x806100B4 ] # lwz r3,0xb4(r1) (j = whole sixtieths past the logic time)
+      - [ be32, 0x00000000, 0x48000005 ] # bl +4 (the link register is saved by this function)
+      - [ be32, 0x00000000, 0x7CA802A6 ] # mflr r5
+      - [ be32, 0x00000000, 0x48000008 ] # b +0x8 (over the rate: the calloc scan follows only reachable words)
+      - [ be32, 0x00000000, "Logic Rate (Hz)" ] # configurable value: logic rate in Hz (15, 30 or 60), 30 by default
+      - [ be32, 0x00000000, 0x80A50008 ] # lwz r5,0x8(r5) (rate)
+      - [ be32, 0x00000000, 0x38C0003C ] # li r6,60
+      - [ be32, 0x00000000, 0x7CA62B96 ] # divwu r5,r6,r5 (q = 60 / rate: 4, 2 or 1 sixtieths per step)
+      - [ be32, 0x00000000, 0x7C632B96 ] # divwu r3,r3,r5 (whole steps of the rate past the logic time)
+      - [ be32, 0x00000000, 0x38630001 ] # addi r3,r3,1
+      - [ be32, 0x00000000, 0x7C6329D6 ] # mullw r3,r3,r5 (n = q * steps, in sixtieths)
+      - [ be32, 0x00000000, 0x2C030004 ] # cmpwi r3,4 (at most 4 / 60 s = 1/15 s, a multiple of every q)
+      - [ be32, 0x00000000, 0x40810008 ] # ble -> 20
+      - [ be32, 0x00000000, 0x38600004 ] # li r3,4
+      - [ be32, 0x00000000, 0x3C8008DF ] # lis r4,0x8df (V = 0x08df7f00)
+      - [ be32, 0x00000000, 0x90647F00 ] # stw r3,0x7f00(r4) (V+0: n)
+      - [ be32, 0x00000000, 0xF8A100B0 ] # std r5,0xb0(r1)
+      - [ be32, 0x00000000, 0xC90100B0 ] # lfd f8,0xb0(r1)
+      - [ be32, 0x00000000, 0xFD00469C ] # fcfid f8,f8 (q, exact; kept in f8 for q - 2 and q - 4 below)
+      - [ be32, 0x00000000, 0xF86100B0 ] # std r3,0xb0(r1) (n also read at 0x257db8)
+      - [ be32, 0x00000000, 0xC80100B0 ] # lfd f0,0xb0(r1)
+      - [ be32, 0x00000000, 0xFC00069C ] # fcfid f0,f0 (n, exact)
+      - [ be32, 0x00000000, 0xD0047F0C ] # stfs f0,0x7f0c(r4) (V+0xc: n)
+      - [ be32, 0x00000000, 0xECA00732 ] # fmuls f5,f0,f28 (step n / 60)
+      - [ be32, 0x00000000, 0x3CA000F4 ] # lis r5,0xf4
+      - [ be32, 0x00000000, 0xD0A5B454 ] # stfs f5,-0x4bac(r5) (logic step 0xf3b454)
+      - [ be32, 0x00000000, 0x3CA0006A ] # lis r5,0x6a
+      - [ be32, 0x00000000, 0xC085BB2C ] # lfs f4,-0x44d4(r5) (1.0, read-only constant 0x69bb2c)
+      - [ be32, 0x00000000, 0xECC42824 ] # fdivs f6,f4,f5
+      - [ be32, 0x00000000, 0xD0C47F10 ] # stfs f6,0x7f10(r4) (V+0x10: rate 60 / n)
+      - [ be32, 0x00000000, 0xC0E5BB24 ] # lfs f7,-0x44dc(r5) (0.6^(1/4), constant 0x69bb24 of this patch)
+      - [ be32, 0x00000000, 0xFCC03890 ] # fmr f6,f7
+      - [ be32, 0x00000000, 0x7C6903A6 ] # mtctr r3
+      - [ be32, 0x00000000, 0x4240000C ] # bdz -> 42
+      - [ be32, 0x00000000, 0xECC601F2 ] # fmuls f6,f6,f7
+      - [ be32, 0x00000000, 0x4BFFFFF8 ] # b -> 39
+      - [ be32, 0x00000000, 0xD0C47F14 ] # stfs f6,0x7f14(r4) (V+0x14: 0.6^(n/4))
+      - [ be32, 0x00000000, 0xECC43028 ] # fsubs f6,f4,f6
+      - [ be32, 0x00000000, 0xD0C47F18 ] # stfs f6,0x7f18(r4) (V+0x18)
+      - [ be32, 0x00000000, 0xECE4202A ] # fadds f7,f4,f4 (2.0)
+      - [ be32, 0x00000000, 0xECC83828 ] # fsubs f6,f8,f7
+      - [ be32, 0x00000000, 0xD0C47F24 ] # stfs f6,0x7f24(r4) (V+0x24: q - 2, >= 0 at 30 and 15 Hz)
+      - [ be32, 0x00000000, 0xECE7382A ] # fadds f7,f7,f7 (4.0)
+      - [ be32, 0x00000000, 0xECC83828 ] # fsubs f6,f8,f7
+      - [ be32, 0x00000000, 0xD0C47F28 ] # stfs f6,0x7f28(r4) (V+0x28: q - 4, >= 0 at 15 Hz)
+      - [ be32, 0x00000000, 0x4C000182 ] # crclr lt (update: the original blt is not taken)
+      - [ be32, 0x00257db8, 0x836100B4 ] # lwz r27,0xb4(r1) (was li r27,2): world steps requested when the logic is due = n, left on the stack by the update decision (std r3,0xb0(r1)); one when not due (li r27,1 above, a step run ahead, as before)
+      - [ be32, 0x00257dc0, 0x60000000 ] # nop (was li r27,2, the cap of the world steps per frame): n world accumulator calls of 1/60 s in an update of n / 60 s (physics steps of 1/30 or 1/60 s: world creation cave), minus the call run ahead
+      - [ calloc, 0x0025a6b4, 11 ] # lfs f1,0(r30) (world creation: fixed physics step 1/30 s from 0x25a620, stored at world +0x74 by the setter called next; the world runs a physics step each time its accumulator, fed n times 1/60 s per logic update, reaches it) -> 1/30 s at 15 and 30 Hz (the original physics rate), 1/60 s at 60 Hz (a physics step on every logic update)
+      - [ be32, 0x00000000, 0xC03E0000 ] # lfs f1,0x0(r30) (original instruction: 1/30 s)
+      - [ be32, 0x00000000, 0x48000005 ] # bl +4 (the link register is saved by this function)
+      - [ be32, 0x00000000, 0x7C8802A6 ] # mflr r4 (r4 / r5 / f0 are free: the setter next takes r3 and f1)
+      - [ be32, 0x00000000, 0x4800000C ] # b +0xc (over the data: the calloc scan follows only reachable words)
+      - [ be32, 0x00000000, "Logic Rate (Hz)" ] # configurable value: logic rate in Hz (15, 30 or 60), 30 by default
+      - [ be32, 0x00000000, 0x3F000000 ] # .float 0.5
+      - [ be32, 0x00000000, 0x80A40008 ] # lwz r5,0x8(r4) (rate)
+      - [ be32, 0x00000000, 0x2C05001E ] # cmpwi r5,30
+      - [ be32, 0x00000000, 0x4081000C ] # ble +0xc (15 and 30 Hz: 1/30 s)
+      - [ be32, 0x00000000, 0xC004000C ] # lfs f0,0xc(r4) (0.5)
+      - [ be32, 0x00000000, 0xEC210032 ] # fmuls f1,f1,f0 (60 Hz: 1/60 s)
+      # ==== Scripted sequences: time and ticks follow the logic time (ticks are 15 per second in the data) ====
+      - [ be32, 0x001de9c4, 0x899F011E ] # lbz r12,0x11e(r31) (was cmpwi r30,1; the held check uses the cr0 of cmpwi r3,0) (update phase 0..3, unused padding byte of the sequence)
+      - [ be32, 0x001de9cc, 0x40820020 ] # bne 0x1de9ec (was li r3,0: the sequence is held, tick and phase unchanged)
+      - [ calloc, 0x001de9d0, 3 ] # addi r12,r12,1 (sequence update phase + 1 per update, entry above) -> + n, the update length in 1/60 s
+      - [ be32, 0x00000000, 0x3D6008DF ] # lis r11,0x8df
+      - [ be32, 0x00000000, 0x816B7F00 ] # lwz r11,0x7f00(r11) (n)
+      - [ be32, 0x00000000, 0x7D8C5A14 ] # add r12,r12,r11
+      - [ be32, 0x001de9d4, 0x5580F0BE ] # srwi r0,r12,2 (tick + 1 every 4/60 s of logic time: event start ticks, durations and end ticks are 15 per second in the data)
+      - [ be32, 0x001de9d8, 0x558C07BE ] # clrlwi r12,r12,30
+      - [ be32, 0x001de9dc, 0x999F011E ] # stb r12,0x11e(r31)
+      - [ be32, 0x001de9e4, 0x7C630214 ] # add r3,r3,r0 (was addic r3,r3,1)
+      - [ be32, 0x001de2a4, 0x3BC00000 ] # li r30,0 (was lfs f1,0.0 from the constant pool; sequence start)
+      - [ be32, 0x001de2a8, 0x9BDF011E ] # stb r30,0x11e(r31) (was li r30,0): the start also clears the phase byte, so a restarted sequence counts its time from 0 like a new one
+      - [ be32, 0x001de2c0, 0x93DF0124 ] # stw r30,0x124(r31) (was stfs f1,0x124): sequence time 0.0 written as integer 0, same bits
+      - [ be32, 0x001dddb0, 0x3C800025 ] # lis r4,0x25 (was 0xf4)
+      - [ be32, 0x001dddbc, 0x388478C0 ] # addi r4,r4,0x78c0 (was -0x4bac): sequence time = (4 * tick + phase) * 1/60 (0x2578c0) instead of * logic step
+      - [ calloc, 0x001dddac, 5 ] # li r3,0x128 (sequence time = tick * step) -> sequence time = (4 * tick + phase) * 1/60, so it advances with every logic update
+      - [ be32, 0x00000000, 0x807F0128 ] # lwz r3,0x128(r31)
+      - [ be32, 0x00000000, 0x881F011E ] # lbz r0,0x11e(r31)
+      - [ be32, 0x00000000, 0x5060103A ] # rlwimi r0,r3,2,0,29 (r0 = 4 * tick + phase)
+      - [ be32, 0x00000000, 0x901F0124 ] # stw r0,0x124(r31) (integer, converted and multiplied by 1/60 (entries above) by the original vector code)
+      - [ be32, 0x00000000, 0x38600124 ] # li r3,0x124 (the original lvlx loads +0x124 instead of the tick)
+      # ==== Timers and durations in seconds instead of logic updates ====
+      - [ calloc, 0x001f2ee4, 6 ] # fadds f2,f2,f3 (heat += TemperaturePerBullet, on every logic update while firing) -> heat += TemperaturePerBullet * n / 4, the original heat per second at 15 updates per second
+      - [ be32, 0x00000000, 0xC084F070 ] # lfs f4,-0xf90(r4) (constant 0.5 in the executable, r4 = constant base of the function)
+      - [ be32, 0x00000000, 0xEC840132 ] # fmuls f4,f4,f4 (0.25)
+      - [ be32, 0x00000000, 0x3D6008DF ] # lis r11,0x8df
+      - [ be32, 0x00000000, 0xC0AB7F0C ] # lfs f5,0x7f0c(r11) (n)
+      - [ be32, 0x00000000, 0xEC840172 ] # fmuls f4,f4,f5
+      - [ be32, 0x00000000, 0xEC43113A ] # fmadds f2,f3,f4,f2
+      - [ calloc, 0x00686df8, 2 ] # lfs f1,4(r30) (destructibility: self-destruct / DamageTickTime timer -= 1/15 s per update, constant 0x686d34) -> logic step
+      - [ be32, 0x00000000, 0x3C6000F4 ] # lis r3,0xf4
+      - [ be32, 0x00000000, 0xC023B454 ] # lfs f1,-0x4bac(r3)
+      - [ calloc, 0x00686e14, 2 ] # lfs f1,4(r30) (destructibility: second timer) -> logic step
+      - [ be32, 0x00000000, 0x3C6000F4 ] # lis r3,0xf4
+      - [ be32, 0x00000000, 0xC023B454 ] # lfs f1,-0x4bac(r3)
+      - [ calloc, 0x006870d0, 2 ] # lfs f1,4(r30) (destructibility: RemoveWhenDeadDelay timer) -> logic step
+      - [ be32, 0x00000000, 0x3C6000F4 ] # lis r3,0xf4
+      - [ be32, 0x00000000, 0xC023B454 ] # lfs f1,-0x4bac(r3)
+      - [ calloc, 0x0068ea30, 2 ] # lfs f3,8(r30) (camera entities: activate / deactivate blend timer += 1/15 s per update, constant 0x68e9d8) -> logic step
+      - [ be32, 0x00000000, 0x3C6000F4 ] # lis r3,0xf4
+      - [ be32, 0x00000000, 0xC063B454 ] # lfs f3,-0x4bac(r3)
+      - [ be32, 0x0068a178, 0x3F8000F4 ] # lis r28,0xf4 (was 0x69)
+      - [ be32, 0x0068a180, 0x3B9CB454 ] # addi r28,r28,-0x4bac: movers, time step of the keyframed body velocity (read at 0x68a1f0, was the 1/15 constant 0x68a150) = logic step
+      - [ be32, 0x00689f4c, 0x3F6000F4 ] # lis r27,0xf4 (was 0x69)
+      - [ be32, 0x00689f68, 0x3B7BB454 ] # addi r27,r27,-0x4bac: movers, second body drive (read at 0x68a084, was the 1/15 constant 0x689f28) = logic step
+      - [ calloc, 0x0069d728, 2 ] # lfs f4,0x24(r19) (physics hull: logic update length 1/15 s, constant 0x69d40c, for the world sub-step count) -> logic step: update length / world fixed step - 1 sub-steps, like the physics steps of the world
+      - [ be32, 0x00000000, 0x3C6000F4 ] # lis r3,0xf4
+      - [ be32, 0x00000000, 0xC083B454 ] # lfs f4,-0x4bac(r3)
+      - [ be32, 0x00157a00, 0x3F800000 ] # soldier grenade ejector action: at most one action every 15 logic updates (15.0 * step at 0x157a64) -> 1.0 s, multiply removed below (original 15.0)
+      - [ be32, 0x00157a64, 0x60000000 ] # nop (was fmuls f1,f3,f1: * logic step)
+      - [ be32, 0x001692ac, 0x3F19999A ] # humanoid fall-over state: remaining time compared with 9 logic updates (9.0 * step at 0x169324) -> 0.6 s (original 9.0)
+      - [ be32, 0x00169324, 0x60000000 ] # nop (was fmuls f2,f3,f2: * logic step)
+      - [ be32, 0x00180d10, 0x3F19999A ] # soldier action: time left compared with 9 logic updates (9.0 * step at 0x180d48) -> 0.6 s (original 9.0)
+      - [ be32, 0x00180d48, 0x60000000 ] # nop (was fmuls f1,f3,f1: * logic step)
+      - [ be32, 0x00242034, 0x3F2AAAAB ] # humanoid mover: animation sampled 10 logic updates ahead (10.0 * step at 0x2421d8) -> 0.6667 s (original 10.0)
+      - [ be32, 0x002421d8, 0x60000000 ] # nop (was fmuls f1,f2,f1: * logic step)
+      # ==== Smoothing with the time constants of 15 Hz ====
+      - [ calloc, 0x00184ff4, 13 ] # fmadds f31,f1,f28,f31 (humanoid walk state: smoothed move speed += (target - speed) * k, once per logic update) -> factor 1 - (1 - k)^(n/4), the same smoothing time in seconds as at 15 Hz
+      - [ be32, 0x00000000, 0xC05C0018 ] # lfs f2,0x18(r28) (1.0 in the constant pool of the function)
+      - [ be32, 0x00000000, 0xEC62E028 ] # fsubs f3,f2,f28
+      - [ be32, 0x00000000, 0xEC60182C ] # fsqrts f3,f3
+      - [ be32, 0x00000000, 0xEC60182C ] # fsqrts f3,f3 ((1 - k)^(1/4))
+      - [ be32, 0x00000000, 0x3D6008DF ] # lis r11,0x8df
+      - [ be32, 0x00000000, 0x816B7F00 ] # lwz r11,0x7f00(r11) (n)
+      - [ be32, 0x00000000, 0xFC801890 ] # fmr f4,f3
+      - [ be32, 0x00000000, 0x356BFFFF ] # addic. r11,r11,-1
+      - [ be32, 0x00000000, 0x4081000C ] # ble -> 11
+      - [ be32, 0x00000000, 0xEC630132 ] # fmuls f3,f3,f4
+      - [ be32, 0x00000000, 0x4BFFFFF4 ] # b -> 7
+      - [ be32, 0x00000000, 0xEC621828 ] # fsubs f3,f2,f3
+      - [ be32, 0x00000000, 0xEFE1F8FA ] # fmadds f31,f1,f3,f31
+      - [ be32, 0x0069bb24, 0x3F614F01 ] # foot placement 0.6 -> 0.6^(1/4) (original 0x3F19999A): base of the 0.6^(n/4) built by the update decision for the smoothed vertical speed (0x69bc74 / 0x69bc7c), which selects PelvisFeedbackGainUp / PelvisFeedbackDown for the IK pelvis weight (0x69bd10 .. 0x69bd28)
+      - [ calloc, 0x0069bc74, 2 ] # lfs f3,8(r26) (foot placement: smoothed vertical speed = old * 0.6 + speed * 0.4 per update, constants 0x69bb20 / 0x69bb24) -> 1 - 0.6^(n/4) and 0.6^(n/4) (next entry), the same smoothing time as at 15 Hz
+      - [ be32, 0x00000000, 0x3F6008DF ] # lis r27,0x8df (r27 is reloaded at 0x69bc8c)
+      - [ be32, 0x00000000, 0xC07B7F18 ] # lfs f3,0x7f18(r27) (V+0x18)
+      - [ be32, 0x0069bc7c, 0xC0BB7F14 ] # lfs f5,0x7f14(r27) (was lfs f5,0xc(r26)): V+0x14 = 0.6^(n/4)
+      - [ calloc, 0x0069bd24, 16 ] # fmuls f1,f1,f2 (foot placement IK pelvis feedback gain P+0x50, applied on every logic update) -> sign(r) * (1 - (1 - abs(r))^(q/4)) for every update length n (the 15 Hz gain per 1/15 s over 4 / q updates) (the pelvis rest height depends on the gain: a gain following n moved the body up and down whenever n changed)
+      - [ be32, 0x00000000, 0xEC2100B2 ] # fmuls f1,f1,f2 (original instruction: pelvis feedback gain r)
+      - [ be32, 0x00000000, 0xC01A0014 ] # lfs f0,0x14(r26) (1.0, constant pool 0x69bb18)
+      - [ be32, 0x00000000, 0xFC600A10 ] # fabs f3,f1
+      - [ be32, 0x00000000, 0xFC030000 ] # fcmpu cr0,f3,f0 (abs(r) against 1.0)
+      - [ be32, 0x00000000, 0x41810030 ] # bgt -> 16 (abs(r) > 1: unchanged)
+      - [ be32, 0x00000000, 0xEC801828 ] # fsubs f4,f0,f3 (1 - abs(r))
+      - [ be32, 0x00000000, 0xECA0202C ] # fsqrts f5,f4 ((1 - abs(r))^(1/2))
+      - [ be32, 0x00000000, 0xECC0282C ] # fsqrts f6,f5 ((1 - abs(r))^(1/4))
+      - [ be32, 0x00000000, 0x3D6008DF ] # lis r11,0x8df (V; r11 is free before the setter call 0x649038, which takes r3 and f1)
+      - [ be32, 0x00000000, 0xC0EB7F24 ] # lfs f7,0x7f24(r11) (q - 2)
+      - [ be32, 0x00000000, 0xFCC7316E ] # fsel f6,f7,f5,f6 (^(1/2) at 30 and 15 Hz)
+      - [ be32, 0x00000000, 0xC0EB7F28 ] # lfs f7,0x7f28(r11) (q - 4)
+      - [ be32, 0x00000000, 0xFC87312E ] # fsel f4,f7,f4,f6 ((1 - abs(r))^(q/4): the 15 Hz gain per 1/15 s over 4 / q updates)
+      - [ be32, 0x00000000, 0xEC602028 ] # fsubs f3,f0,f4
+      - [ be32, 0x00000000, 0xFC801850 ] # fneg f4,f3
+      - [ be32, 0x00000000, 0xFC2120EE ] # fsel f1,f1,f3,f4 (sign of r kept)
+      # ==== Drawn motion: extrapolation at the rate of the last update and smooth pose ====
+      - [ calloc, 0x006843a0, 2 ] # lfs f2,8(r6) (entity representations: shown position extrapolated by (render time - last update time) * 15, constant 0x684338) -> * 60 / n, the rate of the last update
+      - [ be32, 0x00000000, 0x3CE008DF ] # lis r7,0x8df
+      - [ be32, 0x00000000, 0xC0477F10 ] # lfs f2,0x7f10(r7) (V+0x10)
+      - [ be32, 0x006a7400, 0x38A00000 ] # li r5,0 (was li r5,3): the two entries of the animation rep keep their own local pose buffers, so the other entry holds the last pose drawn for this rep (the entry index flips on every blend)
+      - [ calloc, 0x006a7464, 22 ] # clrldi r7,r7,32 (before the pose blend job 0x6a7238: A = previous model pose, B = current, factor = rep alpha) -> A = the last pose drawn for this rep, factor = dt / (dt + 0.05 s), dt = time since that blend
+      - [ be32, 0x00000000, 0x78E70020 ] # clrldi r7,r7,32 (original instruction)
+      - [ be32, 0x00000000, 0x80DF000C ] # lwz r6,0xc(r31) (owner entity rep)
+      - [ be32, 0x00000000, 0xC0460060 ] # lfs f2,0x60(r6) (render time of this frame)
+      - [ be32, 0x00000000, 0x3D0008DF ] # lis r8,0x8df (alloc 0x08df0000)
+      - [ be32, 0x00000000, 0x57E9FCB8 ] # rlwinm r9,r31,31,18,28 (rep bits 4-14, times 8)
+      - [ be32, 0x00000000, 0x7D294214 ] # add r9,r9,r8
+      - [ be32, 0x00000000, 0x81490000 ] # lwz r10,0(r9) (rep of the slot)
+      - [ be32, 0x00000000, 0xC0890004 ] # lfs f4,4(r9) (render time of its last blend)
+      - [ be32, 0x00000000, 0x93E90000 ] # stw r31,0(r9)
+      - [ be32, 0x00000000, 0xD0490004 ] # stfs f2,4(r9)
+      - [ be32, 0x00000000, 0x7C0AF800 ] # cmpw r10,r31
+      - [ be32, 0x00000000, 0x4082002C ] # bne (new rep or slot taken by another rep: original blend)
+      - [ be32, 0x00000000, 0xFC022000 ] # fcmpu cr0,f2,f4
+      - [ be32, 0x00000000, 0x40810024 ] # ble (same frame or render time went back: original blend)
+      - [ be32, 0x00000000, 0xECC22028 ] # fsubs f6,f2,f4 (dt since the last blend of this rep)
+      - [ be32, 0x00000000, 0x3D60000A ] # lis r11,0xa
+      - [ be32, 0x00000000, 0xC0EBA538 ] # lfs f7,-0x5ac8(r11) (tau 0.05 s, read-only constant 0x9a538 of the executable)
+      - [ be32, 0x00000000, 0xED06382A ] # fadds f8,f6,f7
+      - [ be32, 0x00000000, 0xEC264024 ] # fdivs f1,f6,f8 (k = dt / (dt + tau): 0.25 at 60 FPS, towards 1 on long frames)
+      - [ be32, 0x00000000, 0x7D9FFA14 ] # add r12,r31,r31
+      - [ be32, 0x00000000, 0x398C0120 ] # addi r12,r12,0x120 (sum of the two rep entry addresses)
+      - [ be32, 0x00000000, 0x7C876050 ] # subf r4,r7,r12 (A = the other rep entry: the last pose drawn for this rep)
 
 PPU-29b55f3bbfb65263856ba7df058aea6d21a7199f:
   "Disable Aim Assist":
@@ -58733,74 +59508,632 @@ PPU-29b55f3bbfb65263856ba7df058aea6d21a7199f:
     Patch:
       - [ be32, 0x0016ea44, 0x60000000 ] # fmuls f1,f1,f2 -> nop (look x no longer scaled by SoldierResource SprintAimSpeedFactor)
       - [ be32, 0x0016ea5c, 0xfc201090 ] # fmuls f1,f2,f1 -> fmr f1,f2 (look y no longer scaled by SprintAimSpeedFactor)
+  "Fast Zoom FOV":
+    Games: *kz2_disc101title
+    Author: "digant73"
+    Notes: "When aiming down the sights (and when leaving them) the view zooms in 0.13 seconds with a smooth start and end, instead of following the weapon raise animation. The weapon animation still plays."
+    Patch Version: 1.0
+    Patch:
+      - [ alloc, 0x08D30000, 0x10000 ] # zero filled memory for the zoom progress at +0x200 (address % 3 == 0: writable)
+      - [ calloc, 0x00177260, 44 ] # bl 0x62c980 (zoom animation value) -> smoothstep(x), x moved toward 1 in 0.13 s while the weapon zoom level is not 0 and toward 0 otherwise
+      - [ be32, 0x00000000, 0x3CA008D3 ] # lis r5,0x8d3 (patch memory, written only by this code)
+      - [ be32, 0x00000000, 0xC0450200 ] # lfs f2,0x200(r5) (x: zoom progress, 0 to 1)
+      - [ be32, 0x00000000, 0xE87A0018 ] # ld r3,0x18(r26) (elapsed time in microseconds, passed to the camera update by the caller)
+      - [ be32, 0x00000000, 0xF8610070 ] # std r3,0x70(r1)
+      - [ be32, 0x00000000, 0xC8810070 ] # lfd f4,0x70(r1)
+      - [ be32, 0x00000000, 0xFC80269C ] # fcfid f4,f4
+      - [ be32, 0x00000000, 0xFC802018 ] # frsp f4,f4
+      - [ be32, 0x00000000, 0xC07E0004 ] # lfs f3,4(r30) (0.000001)
+      - [ be32, 0x00000000, 0xEC8400F2 ] # fmuls f4,f4,f3 (elapsed time in seconds)
+      - [ be32, 0x00000000, 0x38600064 ] # li r3,100
+      - [ be32, 0x00000000, 0xF8610070 ] # std r3,0x70(r1)
+      - [ be32, 0x00000000, 0xC8A10070 ] # lfd f5,0x70(r1)
+      - [ be32, 0x00000000, 0xFCA02E9C ] # fcfid f5,f5 (100.0)
+      - [ be32, 0x00000000, 0x3860000D ] # li r3,13
+      - [ be32, 0x00000000, 0xF8610070 ] # std r3,0x70(r1)
+      - [ be32, 0x00000000, 0xC8C10070 ] # lfd f6,0x70(r1)
+      - [ be32, 0x00000000, 0xFCC0369C ] # fcfid f6,f6 (13.0)
+      - [ be32, 0x00000000, 0xFCA53024 ] # fdiv f5,f5,f6 (1 / 0.13 s)
+      - [ be32, 0x00000000, 0xFCA02818 ] # frsp f5,f5
+      - [ be32, 0x00000000, 0xEC840172 ] # fmuls f4,f4,f5 (progress step this frame)
+      - [ be32, 0x00000000, 0x38800000 ] # li r4,0
+      - [ be32, 0x00000000, 0x2C1D0000 ] # cmpwi r29,0 (player weapon)
+      - [ be32, 0x00000000, 0x41820008 ] # beq target
+      - [ be32, 0x00000000, 0x809D0188 ] # lwz r4,0x188(r29) (weapon zoom level, set at once on aim and release)
+      - [ be32, 0x00000000, 0x2C040000 ] # cmpwi r4,0
+      - [ be32, 0x00000000, 0x4182001C ] # beq decrease
+      - [ be32, 0x00000000, 0xEC42202A ] # fadds f2,f2,f4 (aiming: x += step)
+      - [ be32, 0x00000000, 0xC07E0008 ] # lfs f3,8(r30) (1.0)
+      - [ be32, 0x00000000, 0xFC021800 ] # fcmpu cr0,f2,f3
+      - [ be32, 0x00000000, 0x40810020 ] # ble store
+      - [ be32, 0x00000000, 0xFC401890 ] # fmr f2,f3 (clamp to 1)
+      - [ be32, 0x00000000, 0x48000018 ] # b store
+      - [ be32, 0x00000000, 0xEC422028 ] # fsubs f2,f2,f4 (not aiming: x -= step)
+      - [ be32, 0x00000000, 0xC07E0000 ] # lfs f3,0(r30) (0.0)
+      - [ be32, 0x00000000, 0xFC021800 ] # fcmpu cr0,f2,f3
+      - [ be32, 0x00000000, 0x40800008 ] # bge store
+      - [ be32, 0x00000000, 0xFC401890 ] # fmr f2,f3 (clamp to 0)
+      - [ be32, 0x00000000, 0xD0450200 ] # stfs f2,0x200(r5)
+      - [ be32, 0x00000000, 0xC07E0008 ] # lfs f3,8(r30) (1.0)
+      - [ be32, 0x00000000, 0xECA3182A ] # fadds f5,f3,f3 (2.0)
+      - [ be32, 0x00000000, 0xECC5182A ] # fadds f6,f5,f3 (3.0)
+      - [ be32, 0x00000000, 0xECC530BC ] # fnmsubs f6,f5,f2,f6 (3 - 2x)
+      - [ be32, 0x00000000, 0xECE200B2 ] # fmuls f7,f2,f2 (x * x)
+      - [ be32, 0x00000000, 0xEC2701B2 ] # fmuls f1,f7,f6 (zoom animation value = smoothstep(x); the game inverts it when the current camera is the wider one)
+      - [ calloc, 0x001772fc, 9 ] # no zoom animation: x = 0 when not aiming
+      - [ be32, 0x00000000, 0x2C1D0000 ] # cmpwi r29,0 (player weapon)
+      - [ be32, 0x00000000, 0x41820010 ] # beq reset
+      - [ be32, 0x00000000, 0x809D0188 ] # lwz r4,0x188(r29) (weapon zoom level)
+      - [ be32, 0x00000000, 0x2C040000 ] # cmpwi r4,0
+      - [ be32, 0x00000000, 0x40820010 ] # bne end
+      - [ be32, 0x00000000, 0x3CA008D3 ] # lis r5,0x8d3
+      - [ be32, 0x00000000, 0xC05E0000 ] # lfs f2,0(r30) (0.0)
+      - [ be32, 0x00000000, 0xD0450200 ] # stfs f2,0x200(r5) (no zoom animation and not aiming: x = 0)
+      - [ be32, 0x00000000, 0x80BC0000 ] # lwz r5,0(r28) (original instruction)
+  "Killzone 3 Aim Assist":
+    Games: *kz2_disc101title
+    Author: "digant73"
+    Notes: "Aim assist with the Killzone 3 values: wider softlock and aim cones (30 degrees), Killzone 3 distance curves, slower softlock build-up, softlock reduced while the view is turning (Killzone 3 SoftlockLookSpeedCurve), no aim assist on a still target unless the view is turning (Killzone 3 MinimalLookSpeedForAimAssist), Killzone 3 zoom assist strength. The zoom assist target cone stays the Killzone 2 one. Has no effect together with Disable Aim Assist."
+    Patch Version: 1.0
+    Patch:
+      - [ alloc, 0x08D90000, 0x10000 ] # patch data: flag, constants, Killzone 3 curve objects (built by the code)
+      - [ calloc, 0x002e4ffc, 181 ] # player look check, builds the data once, aim assist cone, look magnitude
+      - [ be32, 0x00000000, 0x811C0008 ] # lwz r8,8(r28) (original: JIMR)
+      - [ be32, 0x00000000, 0x3D6008D9 ] # lis r11,0x8d9 (patch data)
+      - [ be32, 0x00000000, 0x81810104 ] # lwz r12,0x104(r1) (return address of this call, saved by the prologue)
+      - [ be32, 0x00000000, 0x3C000016 ] # lis r0,0x16
+      - [ be32, 0x00000000, 0x6000E900 ] # ori r0,r0,0xe900 (after the call in the player look update)
+      - [ be32, 0x00000000, 0x7C0C0000 ] # cmpw r12,r0
+      - [ be32, 0x00000000, 0x39800000 ] # li r12,0
+      - [ be32, 0x00000000, 0x40820008 ] # bne st
+      - [ be32, 0x00000000, 0x39800001 ] # li r12,1
+      - [ be32, 0x00000000, 0x918B0000 ] # stw r12,0x0(r11) (FLAG)
+      - [ be32, 0x00000000, 0xC0280024 ] # lfs f1,0x24(r8) (original next instruction: AimConeAngle; the next two are nops)
+      - [ be32, 0x00000000, 0xC0480028 ] # lfs f2,0x28(r8) (AimConeAngleOffset)
+      - [ be32, 0x00000000, 0x2C0C0000 ] # cmpwi r12,0
+      - [ be32, 0x00000000, 0x418202A0 ] # beq end
+      - [ be32, 0x00000000, 0x818B0004 ] # lwz r12,0x4(r11)
+      - [ be32, 0x00000000, 0x2C0C0000 ] # cmpwi r12,0
+      - [ be32, 0x00000000, 0x408200CC ] # bne ready (already copied; data cannot be written into alloc memory by the patch engine)
+      - [ be32, 0x00000000, 0x48000005 ] # bl there (to the next instruction: lr = its address)
+      - [ be32, 0x00000000, 0x7D8802A6 ] # mflr r12
+      - [ be32, 0x00000000, 0x398C00EC ] # addi r12,r12,(tdata - there) (table at the end of the cave)
+      - [ be32, 0x00000000, 0x800C0000 ] # lwz r0,0(r12) (header: offset * 0x10000 + count)
+      - [ be32, 0x00000000, 0x2C000000 ] # cmpwi r0,0
+      - [ be32, 0x00000000, 0x4182002C ] # beq tdone
+      - [ be32, 0x00000000, 0x540B843E ] # srwi r11,r0,16
+      - [ be32, 0x00000000, 0x3D6B08D9 ] # addis r11,r11,0x8d9 (destination)
+      - [ be32, 0x00000000, 0x5400043E ] # clrlwi r0,r0,16 (count)
+      - [ be32, 0x00000000, 0x7C0903A6 ] # mtctr r0
+      - [ be32, 0x00000000, 0x840C0004 ] # lwzu r0,4(r12)
+      - [ be32, 0x00000000, 0x900B0000 ] # stw r0,0(r11)
+      - [ be32, 0x00000000, 0x396B0004 ] # addi r11,r11,4
+      - [ be32, 0x00000000, 0x4200FFF4 ] # bdnz tcopy
+      - [ be32, 0x00000000, 0x398C0004 ] # addi r12,r12,4
+      - [ be32, 0x00000000, 0x4BFFFFD0 ] # b tnext
+      - [ be32, 0x00000000, 0x38000005 ] # li r0,5 (curve objects)
+      - [ be32, 0x00000000, 0x7C0903A6 ] # mtctr r0
+      - [ be32, 0x00000000, 0x3D6008D9 ] # lis r11,0x8d9
+      - [ be32, 0x00000000, 0x396B0100 ] # addi r11,r11,0x100 (first object, then every 0x200)
+      - [ be32, 0x00000000, 0x812B0010 ] # lwz r9,0x10(r11) (point count n, from the table)
+      - [ be32, 0x00000000, 0x912B0018 ] # stw r9,0x18(r11) (capacity)
+      - [ be32, 0x00000000, 0x912B0054 ] # stw r9,0x54(r11) (interpolator, type 0 linear: count)
+      - [ be32, 0x00000000, 0x912B005C ] # stw r9,0x5c(r11)
+      - [ be32, 0x00000000, 0x3809FFFF ] # addi r0,r9,-1 (segments)
+      - [ be32, 0x00000000, 0x900B0068 ] # stw r0,0x68(r11)
+      - [ be32, 0x00000000, 0x900B0070 ] # stw r0,0x70(r11)
+      - [ be32, 0x00000000, 0x398B0100 ] # addi r12,r11,0x100 (points)
+      - [ be32, 0x00000000, 0x918B0014 ] # stw r12,0x14(r11)
+      - [ be32, 0x00000000, 0x918B0058 ] # stw r12,0x58(r11)
+      - [ be32, 0x00000000, 0x398B0180 ] # addi r12,r11,0x180 (slopes)
+      - [ be32, 0x00000000, 0x918B006C ] # stw r12,0x6c(r11)
+      - [ be32, 0x00000000, 0x3980FFFF ] # li r12,-1
+      - [ be32, 0x00000000, 0x918B0078 ] # stw r12,0x78(r11) (cached segment: none)
+      - [ be32, 0x00000000, 0x3D800001 ] # lis r12,1
+      - [ be32, 0x00000000, 0x918B0004 ] # stw r12,4(r11) (reference count, never released)
+      - [ be32, 0x00000000, 0x3D8000FA ] # lis r12,0xfa
+      - [ be32, 0x00000000, 0x618C8428 ] # ori r12,r12,0x8428
+      - [ be32, 0x00000000, 0x918B0000 ] # stw r12,0(r11) (curve vtable)
+      - [ be32, 0x00000000, 0x3D8000EB ] # lis r12,0xeb
+      - [ be32, 0x00000000, 0x618C0BC8 ] # ori r12,r12,0xbc8
+      - [ be32, 0x00000000, 0x918B0008 ] # stw r12,8(r11)
+      - [ be32, 0x00000000, 0x3D8000FA ] # lis r12,0xfa
+      - [ be32, 0x00000000, 0x618C84A4 ] # ori r12,r12,0x84a4
+      - [ be32, 0x00000000, 0x918B000C ] # stw r12,0xc(r11)
+      - [ be32, 0x00000000, 0x396B0200 ] # addi r11,r11,0x200
+      - [ be32, 0x00000000, 0x4200FF98 ] # bdnz fix
+      - [ be32, 0x00000000, 0x38000001 ] # li r0,1
+      - [ be32, 0x00000000, 0x3D6008D9 ] # lis r11,0x8d9
+      - [ be32, 0x00000000, 0x900B0004 ] # stw r0,0x4(r11) (built)
+      - [ be32, 0x00000000, 0xC02B0018 ] # lfs f1,0x18(r11) (AimConeAngle 30)
+      - [ be32, 0x00000000, 0xC04B001C ] # lfs f2,0x1c(r11) (AimConeAngleOffset 15)
+      - [ be32, 0x00000000, 0xC07A0000 ] # lfs f3,0(r26) (look x of this update, stored just before)
+      - [ be32, 0x00000000, 0xFC601A10 ] # fabs f3,f3
+      - [ be32, 0x00000000, 0xC0990000 ] # lfs f4,0(r25) (look y)
+      - [ be32, 0x00000000, 0xFC802210 ] # fabs f4,f4
+      - [ be32, 0x00000000, 0xFC041828 ] # fsub f0,f4,f3
+      - [ be32, 0x00000000, 0xFC60192E ] # fsel f3,f0,f4,f3 (max)
+      - [ be32, 0x00000000, 0xD06B000C ] # stfs f3,0xc(r11) (M, used by the softlock and aim factor caves)
+      - [ be32, 0x00000000, 0x480001A4 ] # b end (the table below is data, never executed)
+      - [ be32, 0x00000000, 0x00100005 ] # data at +0x10: 5 words
+      - [ be32, 0x00000000, 0x3C23D70A ]
+      - [ be32, 0x00000000, 0x3E99999A ]
+      - [ be32, 0x00000000, 0x41F00000 ]
+      - [ be32, 0x00000000, 0x41700000 ]
+      - [ be32, 0x00000000, 0x3F333333 ]
+      - [ be32, 0x00000000, 0x01100001 ] # data at +0x110: 1 words
+      - [ be32, 0x00000000, 0x00000005 ]
+      - [ be32, 0x00000000, 0x01240002 ] # data at +0x124: 2 words
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x42C80000 ]
+      - [ be32, 0x00000000, 0x01380003 ] # data at +0x138: 3 words
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x41EFA2D1 ]
+      - [ be32, 0x00000000, 0x3DB851EC ]
+      - [ be32, 0x00000000, 0x02040009 ] # data at +0x204: 9 words
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x40A00000 ]
+      - [ be32, 0x00000000, 0x3EAB851F ]
+      - [ be32, 0x00000000, 0x41EFA2D1 ]
+      - [ be32, 0x00000000, 0x3DB851EC ]
+      - [ be32, 0x00000000, 0x423C8BAC ]
+      - [ be32, 0x00000000, 0x3DE147AE ]
+      - [ be32, 0x00000000, 0x42700000 ]
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x02800004 ] # data at +0x280: 4 words
+      - [ be32, 0x00000000, 0xBE083126 ]
+      - [ be32, 0x00000000, 0xBC20DB20 ]
+      - [ be32, 0x00000000, 0x3A9891E1 ]
+      - [ be32, 0x00000000, 0x3D8DB228 ]
+      - [ be32, 0x00000000, 0x03100001 ] # data at +0x310: 1 words
+      - [ be32, 0x00000000, 0x00000004 ]
+      - [ be32, 0x00000000, 0x03240002 ] # data at +0x324: 2 words
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x03380004 ] # data at +0x338: 4 words
+      - [ be32, 0x00000000, 0x3F000000 ]
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x3C23D70A ]
+      - [ be32, 0x00000000, 0x00010000 ]
+      - [ be32, 0x00000000, 0x04040007 ] # data at +0x404: 7 words
+      - [ be32, 0x00000000, 0x3F000000 ]
+      - [ be32, 0x00000000, 0x3F19999A ]
+      - [ be32, 0x00000000, 0x3E800000 ]
+      - [ be32, 0x00000000, 0x3F333333 ]
+      - [ be32, 0x00000000, 0x3D4CCCCD ]
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x3C23D70A ]
+      - [ be32, 0x00000000, 0x04800003 ] # data at +0x480: 3 words
+      - [ be32, 0x00000000, 0xBED55555 ]
+      - [ be32, 0x00000000, 0xC0000003 ]
+      - [ be32, 0x00000000, 0xBE088888 ]
+      - [ be32, 0x00000000, 0x05100001 ] # data at +0x510: 1 words
+      - [ be32, 0x00000000, 0x00000004 ]
+      - [ be32, 0x00000000, 0x05240002 ] # data at +0x524: 2 words
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x42480000 ]
+      - [ be32, 0x00000000, 0x05340003 ] # data at +0x534: 3 words
+      - [ be32, 0x00000000, 0x41700000 ]
+      - [ be32, 0x00000000, 0x3F733333 ]
+      - [ be32, 0x00000000, 0x42480000 ]
+      - [ be32, 0x00000000, 0x06040006 ] # data at +0x604: 6 words
+      - [ be32, 0x00000000, 0x3F59999A ]
+      - [ be32, 0x00000000, 0x40A00000 ]
+      - [ be32, 0x00000000, 0x3F6B851F ]
+      - [ be32, 0x00000000, 0x41700000 ]
+      - [ be32, 0x00000000, 0x3F733333 ]
+      - [ be32, 0x00000000, 0x42480000 ]
+      - [ be32, 0x00000000, 0x06800003 ] # data at +0x680: 3 words
+      - [ be32, 0x00000000, 0x3C656040 ]
+      - [ be32, 0x00000000, 0x3B449B9A ]
+      - [ be32, 0x00000000, 0xBCDE5AB2 ]
+      - [ be32, 0x00000000, 0x07100001 ] # data at +0x710: 1 words
+      - [ be32, 0x00000000, 0x00000002 ]
+      - [ be32, 0x00000000, 0x07240002 ] # data at +0x724: 2 words
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x41200000 ]
+      - [ be32, 0x00000000, 0x07380004 ] # data at +0x738: 4 words
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x00000000 ]
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x01010000 ]
+      - [ be32, 0x00000000, 0x08040003 ] # data at +0x804: 3 words
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x41200000 ]
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x09100001 ] # data at +0x910: 1 words
+      - [ be32, 0x00000000, 0x00000003 ]
+      - [ be32, 0x00000000, 0x09240002 ] # data at +0x924: 2 words
+      - [ be32, 0x00000000, 0x41A00000 ]
+      - [ be32, 0x00000000, 0x42C80000 ]
+      - [ be32, 0x00000000, 0x09380004 ] # data at +0x938: 4 words
+      - [ be32, 0x00000000, 0x41200000 ]
+      - [ be32, 0x00000000, 0x42C80000 ]
+      - [ be32, 0x00000000, 0x00000000 ]
+      - [ be32, 0x00000000, 0x00010000 ]
+      - [ be32, 0x00000000, 0x0A040004 ] # data at +0xa04: 4 words
+      - [ be32, 0x00000000, 0x41200000 ]
+      - [ be32, 0x00000000, 0x42C60000 ]
+      - [ be32, 0x00000000, 0x41200000 ]
+      - [ be32, 0x00000000, 0x42C80000 ]
+      - [ be32, 0x00000000, 0x0A840001 ] # data at +0xa84: 1 words
+      - [ be32, 0x00000000, 0xC1200000 ]
+      - [ be32, 0x00000000, 0x00000000 ] # end of data
+      - [ be32, 0x002e5000, 0x60000000 ] # nop (lfs f1 AimConeAngle, done in the first cave)
+      - [ be32, 0x002e5004, 0x60000000 ] # nop (lfs f2 AimConeAngleOffset, done in the first cave)
+      - [ calloc, 0x002e5028, 8 ] # softlock cone
+      - [ be32, 0x00000000, 0xC026000C ] # original lfs f1
+      - [ be32, 0x00000000, 0xC0460010 ] # original lfs f2 (the next instruction is a nop)
+      - [ be32, 0x00000000, 0x3D8008D9 ] # lis r12,0x8d9 (patch data)
+      - [ be32, 0x00000000, 0x816C0000 ] # lwz r11,0x0(r12) (1 = player look)
+      - [ be32, 0x00000000, 0x2C0B0000 ] # cmpwi r11,0
+      - [ be32, 0x00000000, 0x4182000C ] # beq end
+      - [ be32, 0x00000000, 0xC02C0018 ] # lfs f1,0x18(r12) (SoftlockConeAngle 30)
+      - [ be32, 0x00000000, 0xC04C001C ] # lfs f2,0x1c(r12) (SoftlockConeAngleOffset 15)
+      - [ be32, 0x002e502c, 0x60000000 ] # nop (lfs f2 done in the cave)
+      - [ calloc, 0x002e5050, 6 ] # MaxSoftLockFactorAcceleration
+      - [ be32, 0x00000000, 0xC0840048 ] # lfs f4,0x48(r4) (original: MaxSoftLockFactorAcceleration)
+      - [ be32, 0x00000000, 0x3D8008D9 ] # lis r12,0x8d9 (patch data)
+      - [ be32, 0x00000000, 0x816C0000 ] # lwz r11,0x0(r12) (1 = player look)
+      - [ be32, 0x00000000, 0x2C0B0000 ] # cmpwi r11,0
+      - [ be32, 0x00000000, 0x41820008 ] # beq end
+      - [ be32, 0x00000000, 0xC08C0020 ] # lfs f4,0x20(r12) (0.7)
+      - [ calloc, 0x002e4aa0, 6 ] # SoftlockDistanceCurve
+      - [ be32, 0x00000000, 0x839C0014 ] # lwz r28,0x14(r28) (original: SoftlockDistanceCurve)
+      - [ be32, 0x00000000, 0x3D8008D9 ] # lis r12,0x8d9 (patch data)
+      - [ be32, 0x00000000, 0x816C0000 ] # lwz r11,0x0(r12) (1 = player look)
+      - [ be32, 0x00000000, 0x2C0B0000 ] # cmpwi r11,0
+      - [ be32, 0x00000000, 0x41820008 ] # beq end
+      - [ be32, 0x00000000, 0x3B8C0100 ] # addi r28,r12,0x100 (Killzone 3 SoftlockDistanceCurve)
+      - [ calloc, 0x002e4c10, 20 ] # SoftlockLookSpeedCurve
+      - [ be32, 0x00000000, 0x3D8008D9 ] # lis r12,0x8d9 (patch data)
+      - [ be32, 0x00000000, 0x816C0000 ] # lwz r11,0x0(r12) (1 = player look)
+      - [ be32, 0x00000000, 0x2C0B0000 ] # cmpwi r11,0
+      - [ be32, 0x00000000, 0x41820040 ] # beq end
+      - [ be32, 0x00000000, 0xC02C000C ] # lfs f1,0xc(r12) (M = max(abs(x), abs(y)))
+      - [ be32, 0x00000000, 0xC04100CC ] # lfs f2,0xcc(r1)
+      - [ be32, 0x00000000, 0xD04C0008 ] # stfs f2,0x8(r12) (output default)
+      - [ be32, 0x00000000, 0x386C0300 ] # addi r3,r12,0x300 (Killzone 3 SoftlockLookSpeedCurve)
+      - [ be32, 0x00000000, 0x38AC0008 ] # addi r5,r12,0x8 (output)
+      - [ be32, 0x00000000, 0x3D800065 ] # lis r12,0x65
+      - [ be32, 0x00000000, 0x618CE958 ] # ori r12,r12,0xe958 (curve evaluation, as used just before)
+      - [ be32, 0x00000000, 0x7D8903A6 ] # mtctr r12
+      - [ be32, 0x00000000, 0x4E800421 ] # bctrl
+      - [ be32, 0x00000000, 0x3D8008D9 ] # lis r12,0x8d9
+      - [ be32, 0x00000000, 0xC02C0008 ] # lfs f1,0x8(r12)
+      - [ be32, 0x00000000, 0xC04100CC ] # lfs f2,0xcc(r1) (distance curve value)
+      - [ be32, 0x00000000, 0xFC620828 ] # fsub f3,f2,f1
+      - [ be32, 0x00000000, 0xFC4308AE ] # fsel f2,f3,f2,f1 (max, as Killzone 3 0x87f554)
+      - [ be32, 0x00000000, 0xD04100CC ] # stfs f2,0xcc(r1)
+      - [ be32, 0x00000000, 0xC05D0000 ] # lfs f2,0(r29) (original)
+      - [ calloc, 0x002e461c, 7 ] # AimAssistDistanceCurve and AimAssistSpeedCurve
+      - [ be32, 0x00000000, 0x83BD0020 ] # lwz r29,0x20(r29) (original: AimAssistSpeedCurve; r28 = AimAssistDistanceCurve)
+      - [ be32, 0x00000000, 0x3D8008D9 ] # lis r12,0x8d9 (patch data)
+      - [ be32, 0x00000000, 0x816C0000 ] # lwz r11,0x0(r12) (1 = player look)
+      - [ be32, 0x00000000, 0x2C0B0000 ] # cmpwi r11,0
+      - [ be32, 0x00000000, 0x4182000C ] # beq end
+      - [ be32, 0x00000000, 0x3B8C0500 ] # addi r28,r12,0x500 (Killzone 3 AimAssistDistanceCurve)
+      - [ be32, 0x00000000, 0x3BAC0700 ] # addi r29,r12,0x700 (Killzone 3 AimAssistSpeedCurve)
+      - [ calloc, 0x002e46dc, 13 ] # MinimalLookSpeedForAimAssist
+      - [ be32, 0x00000000, 0xEC2100B2 ] # fmuls f1,f1,f2 (original: aim assist factor)
+      - [ be32, 0x00000000, 0x3D8008D9 ] # lis r12,0x8d9 (patch data)
+      - [ be32, 0x00000000, 0x816C0000 ] # lwz r11,0x0(r12) (1 = player look)
+      - [ be32, 0x00000000, 0x2C0B0000 ] # cmpwi r11,0
+      - [ be32, 0x00000000, 0x41820024 ] # beq end
+      - [ be32, 0x00000000, 0xC04C0010 ] # lfs f2,0x10(r12) (0.01)
+      - [ be32, 0x00000000, 0xFC1E1000 ] # fcmpu cr0,f30,f2 (f30 = target speed)
+      - [ be32, 0x00000000, 0x40800018 ] # bge end
+      - [ be32, 0x00000000, 0xC04C000C ] # lfs f2,0xc(r12) (M = max(abs(x), abs(y)))
+      - [ be32, 0x00000000, 0xC06C0014 ] # lfs f3,0x14(r12) (0.3)
+      - [ be32, 0x00000000, 0xFC021800 ] # fcmpu cr0,f2,f3
+      - [ be32, 0x00000000, 0x40800008 ] # bge end
+      - [ be32, 0x00000000, 0xFC210828 ] # fsub f1,f1,f1 (0)
+      - [ calloc, 0x0016ea18, 6 ] # ZoomAssist AssistCurve
+      - [ be32, 0x00000000, 0x80B90040 ] # lwz r5,0x40(r25) (original: ZoomAssist AssistCurve)
+      - [ be32, 0x00000000, 0x3D8008D9 ] # lis r12,0x8d9
+      - [ be32, 0x00000000, 0x816C0004 ] # lwz r11,0x4(r12)
+      - [ be32, 0x00000000, 0x2C0B0000 ] # cmpwi r11,0
+      - [ be32, 0x00000000, 0x41820008 ] # beq end
+      - [ be32, 0x00000000, 0x38AC0900 ] # addi r5,r12,0x900 (Killzone 3 ZoomAssist AssistCurve)
+      - [ calloc, 0x002e4cf4, 6 ] # aim assist target search range
+      - [ be32, 0x00000000, 0x8339001C ] # lwz r25,0x1c(r25) (original: AimAssistDistanceCurve, range of the aim assist target search)
+      - [ be32, 0x00000000, 0x3D8008D9 ] # lis r12,0x8d9 (patch data)
+      - [ be32, 0x00000000, 0x816C0000 ] # lwz r11,0x0(r12) (1 = player look)
+      - [ be32, 0x00000000, 0x2C0B0000 ] # cmpwi r11,0
+      - [ be32, 0x00000000, 0x41820008 ] # beq end
+      - [ be32, 0x00000000, 0x3B2C0500 ] # addi r25,r12,0x500 (Killzone 3 AimAssistDistanceCurve)
+  "Killzone 3 Aim Lag":
+    Games: *kz2_disc101title
+    Author: "digant73"
+    Notes: "While aiming down the sights, turning the view moves the aim lag spring like in Killzone 3 (rotation factor limited to 0.5, the Killzone 2 value is 2.0 for most weapons) so the sights follow the view more closely. Not aiming is unchanged. Moving while aiming is unchanged."
+    Patch Version: 1.0
+    Patch:
+      - [ calloc, 0x0018b628, 12 ] # lfs f30,0x3c(r29) -> AimLagAimFactor, limited to 0.5 while the weapon zoom level is not 0
+      - [ be32, 0x00000000, 0xC3DD003C ] # lfs f30,0x3c(r29) (original: AimLagAimFactor of the current ZoomSetting)
+      - [ be32, 0x00000000, 0x809F0084 ] # lwz r4,0x84(r31) (weapon)
+      - [ be32, 0x00000000, 0x2C040000 ] # cmpwi r4,0
+      - [ be32, 0x00000000, 0x41820024 ] # beq end
+      - [ be32, 0x00000000, 0x80840188 ] # lwz r4,0x188(r4) (weapon zoom level)
+      - [ be32, 0x00000000, 0x2C040000 ] # cmpwi r4,0
+      - [ be32, 0x00000000, 0x41820018 ] # beq end (not aiming: factor unchanged)
+      - [ be32, 0x00000000, 0x3C800004 ] # lis r4,0x4
+      - [ be32, 0x00000000, 0xC0043058 ] # lfs f0,0x3058(r4) (constant 0.5 in the executable)
+      - [ be32, 0x00000000, 0xFC1E0000 ] # fcmpu cr0,f30,f0
+      - [ be32, 0x00000000, 0x40810008 ] # ble end
+      - [ be32, 0x00000000, 0xFFC00090 ] # fmr f30,f0 (aiming: AimLagAimFactor limited to 0.5 like Killzone 3)
   "Killzone 3 Look Acceleration":
     Games: *kz2_disc101title
     Author: "digant73"
-    Notes: "The view rotation starts and speeds up like in Killzone 3: a fast start that eases in, instead of a linear ramp. Has no effect together with Disable Look Acceleration."
+    Notes: "The view rotation starts and speeds up like in Killzone 3: a fast start that eases in, instead of a linear ramp. In cover it uses the Killzone 3 cover ramp. Has no effect together with Disable Look Acceleration."
+    Patch Version: 1.1
+    Patch:
+      - [ alloc, 0x08D00000, 0x10000 ] # zero filled memory for the two curve objects and the cover flag (address % 3 == 0: writable)
+      - [ calloc, 0x002e3d00, 93 ] # lwz r27,0x18(r27) -> r27 = Killzone 3 player or cover delay curve object, built by this code on first use
+      - [ be32, 0x00000000, 0x3F6008D0 ] # lis r27,0x8d0 (curve object with the Killzone 3 player delay curve, used instead of the resource DelayCurve)
+      - [ be32, 0x00000000, 0x819B0010 ] # lwz r12,0x10(r27) (point count, written last)
+      - [ be32, 0x00000000, 0x2C0C0000 ] # cmpwi r12,0
+      - [ be32, 0x00000000, 0x40820044 ] # bne built (already built; the patch engine cannot write data into alloc memory, so the code copies both curves once)
+      - [ be32, 0x00000000, 0x48000005 ] # bl there (to the next instruction: lr = its address)
+      - [ be32, 0x00000000, 0x7D8802A6 ] # mflr r12
+      - [ be32, 0x00000000, 0x398C0050 ] # addi r12,r12,(tdata - there) (table at the end of the cave)
+      - [ be32, 0x00000000, 0x800C0000 ] # lwz r0,0(r12) (header: offset * 0x10000 + count)
+      - [ be32, 0x00000000, 0x2C000000 ] # cmpwi r0,0
+      - [ be32, 0x00000000, 0x4182002C ] # beq tdone
+      - [ be32, 0x00000000, 0x540B843E ] # srwi r11,r0,16
+      - [ be32, 0x00000000, 0x3D6B08D0 ] # addis r11,r11,0x8d0 (destination)
+      - [ be32, 0x00000000, 0x5400043E ] # clrlwi r0,r0,16 (count)
+      - [ be32, 0x00000000, 0x7C0903A6 ] # mtctr r0
+      - [ be32, 0x00000000, 0x840C0004 ] # lwzu r0,4(r12)
+      - [ be32, 0x00000000, 0x900B0000 ] # stw r0,0(r11)
+      - [ be32, 0x00000000, 0x396B0004 ] # addi r11,r11,4
+      - [ be32, 0x00000000, 0x4200FFF4 ] # bdnz tcopy
+      - [ be32, 0x00000000, 0x398C0004 ] # addi r12,r12,4
+      - [ be32, 0x00000000, 0x4BFFFFD0 ] # b tnext
+      - [ be32, 0x00000000, 0x819B0300 ] # lwz r12,0x300(r27) (1 = the player look uses the cover JoystickSettings)
+      - [ be32, 0x00000000, 0x2C0C0000 ] # cmpwi r12,0
+      - [ be32, 0x00000000, 0x4182011C ] # beq end
+      - [ be32, 0x00000000, 0x3B7B0400 ] # addi r27,r27,0x400 (curve object with the Killzone 3 cover delay curve)
+      - [ be32, 0x00000000, 0x48000114 ] # b end (the table below is data, never executed)
+      - [ be32, 0x00000000, 0x00140002 ] # data at +0x14: 2 words
+      - [ be32, 0x00000000, 0x08D00100 ]
+      - [ be32, 0x00000000, 0x00000004 ]
+      - [ be32, 0x00000000, 0x00240002 ] # data at +0x24: 2 words
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x40000000 ]
+      - [ be32, 0x00000000, 0x00340002 ] # data at +0x34: 2 words
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x00440001 ] # data at +0x44: 1 words
+      - [ be32, 0x00000000, 0x01000000 ]
+      - [ be32, 0x00000000, 0x00540003 ] # data at +0x54: 3 words
+      - [ be32, 0x00000000, 0x00000004 ]
+      - [ be32, 0x00000000, 0x08D00100 ]
+      - [ be32, 0x00000000, 0x00000004 ]
+      - [ be32, 0x00000000, 0x00680005 ] # data at +0x68: 5 words
+      - [ be32, 0x00000000, 0x00000003 ]
+      - [ be32, 0x00000000, 0x08D00140 ]
+      - [ be32, 0x00000000, 0x00000003 ]
+      - [ be32, 0x00000000, 0x00000000 ]
+      - [ be32, 0x00000000, 0xFFFFFFFF ]
+      - [ be32, 0x00000000, 0x01080006 ] # data at +0x108: 6 words
+      - [ be32, 0x00000000, 0x3CA3D70A ]
+      - [ be32, 0x00000000, 0x3ECCCCCD ]
+      - [ be32, 0x00000000, 0x3E051EB8 ]
+      - [ be32, 0x00000000, 0x3F400000 ]
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x01400003 ] # data at +0x140: 3 words
+      - [ be32, 0x00000000, 0x41A00000 ]
+      - [ be32, 0x00000000, 0x404BA2E9 ]
+      - [ be32, 0x00000000, 0x3E93205E ]
+      - [ be32, 0x00000000, 0x04100003 ] # data at +0x410: 3 words
+      - [ be32, 0x00000000, 0x00000004 ]
+      - [ be32, 0x00000000, 0x08D00500 ]
+      - [ be32, 0x00000000, 0x00000004 ]
+      - [ be32, 0x00000000, 0x04240002 ] # data at +0x424: 2 words
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x40000000 ]
+      - [ be32, 0x00000000, 0x04340002 ] # data at +0x434: 2 words
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x04440001 ] # data at +0x444: 1 words
+      - [ be32, 0x00000000, 0x01000000 ]
+      - [ be32, 0x00000000, 0x04540003 ] # data at +0x454: 3 words
+      - [ be32, 0x00000000, 0x00000004 ]
+      - [ be32, 0x00000000, 0x08D00500 ]
+      - [ be32, 0x00000000, 0x00000004 ]
+      - [ be32, 0x00000000, 0x04680005 ] # data at +0x468: 5 words
+      - [ be32, 0x00000000, 0x00000003 ]
+      - [ be32, 0x00000000, 0x08D00540 ]
+      - [ be32, 0x00000000, 0x00000003 ]
+      - [ be32, 0x00000000, 0x00000000 ]
+      - [ be32, 0x00000000, 0xFFFFFFFF ]
+      - [ be32, 0x00000000, 0x05080006 ] # data at +0x508: 6 words
+      - [ be32, 0x00000000, 0x3D944425 ]
+      - [ be32, 0x00000000, 0x3EF0E582 ]
+      - [ be32, 0x00000000, 0x3E43A7DB ]
+      - [ be32, 0x00000000, 0x3F47007A ]
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x05400003 ] # data at +0x540: 3 words
+      - [ be32, 0x00000000, 0x40CFF809 ]
+      - [ be32, 0x00000000, 0x40257B3A ]
+      - [ be32, 0x00000000, 0x3E8CEC1C ]
+      - [ be32, 0x00000000, 0x00100001 ] # data at +0x10: 1 words
+      - [ be32, 0x00000000, 0x00000004 ]
+      - [ be32, 0x00000000, 0x00000000 ] # end of data
+      - [ calloc, 0x0016e724, 15 ] # ori r26,r3,0 in the player look update -> cover flag = JoystickSettings override is LnP_JoystickSettings
+      - [ be32, 0x00000000, 0x607A0000 ] # ori r26,r3,0 (original: JoystickSettings override from the soldier vfunc 0x230, 0 = none)
+      - [ be32, 0x00000000, 0x39800000 ] # li r12,0
+      - [ be32, 0x00000000, 0x2C030000 ] # cmpwi r3,0
+      - [ be32, 0x00000000, 0x41820028 ] # beq store
+      - [ be32, 0x00000000, 0x81630008 ] # lwz r11,8(r3) (resource name string)
+      - [ be32, 0x00000000, 0x2C0B0000 ] # cmpwi r11,0
+      - [ be32, 0x00000000, 0x4182001C ] # beq store
+      - [ be32, 0x00000000, 0x816B0010 ] # lwz r11,0x10(r11) (name characters 0..3)
+      - [ be32, 0x00000000, 0x3C004C6E ] # lis r0,0x4c6e
+      - [ be32, 0x00000000, 0x6000505F ] # ori r0,r0,0x505f ("LnP_": cover JoystickSettings)
+      - [ be32, 0x00000000, 0x7C0B0000 ] # cmpw r11,r0
+      - [ be32, 0x00000000, 0x40820008 ] # bne store
+      - [ be32, 0x00000000, 0x39800001 ] # li r12,1
+      - [ be32, 0x00000000, 0x3D6008D0 ] # lis r11,0x8d0
+      - [ be32, 0x00000000, 0x918B0300 ] # stw r12,0x300(r11) (cover flag read by the delay filter)
+  "Killzone 3 Look Curves":
+    Games: *kz2_disc101title
+    Author: "digant73"
+    Notes: "Replaces the look stick response curve with the Killzone 3 one, on foot and in cover (cover has its own, slower curve in both games). Smaller stick movements give finer view control, full speed only near full stick tilt."
     Patch Version: 1.0
     Patch:
-      - [ alloc, 0x08D00000, 0x10000 ] # zero filled memory for the curve object (address % 3 == 0: writable)
-      - [ calloc, 0x002e3d00, 60 ] # lwz r27,0x18(r27) -> r27 = curve object, built by this code on first use
-      - [ be32, 0x00000000, 0x3F6008D0 ] # lis r27,0x8d0 (curve object with the Killzone 3 player delay curve, used instead of the resource DelayCurve)
-      - [ be32, 0x00000000, 0x819B0010 ] # lwz r12,0x10(r27) (point count)
+      - [ alloc, 0x08D60000, 0x10000 ] # zero filled memory for the two curve objects (address % 3 == 0: writable)
+      - [ calloc, 0x00080bac, 148 ] # lwz r3,0xc(r28) -> Killzone 3 LookCurve for DefaultJoystickSettings and LnP_JoystickSettings
+      - [ be32, 0x00000000, 0x807C000C ] # lwz r3,0xc(r28) (original: LookCurve of the JoystickSettings)
+      - [ be32, 0x00000000, 0x3D6008D6 ] # lis r11,0x8d6
+      - [ be32, 0x00000000, 0x800B0010 ] # lwz r0,0x10(r11) (point count of the first curve, written last)
+      - [ be32, 0x00000000, 0x2C000000 ] # cmpwi r0,0
+      - [ be32, 0x00000000, 0x40820044 ] # bne sel (already built; the patch engine cannot write data into alloc memory, so the code copies both curves once)
+      - [ be32, 0x00000000, 0x48000005 ] # bl there (to the next instruction: lr = its address)
+      - [ be32, 0x00000000, 0x7D8802A6 ] # mflr r12
+      - [ be32, 0x00000000, 0x398C0098 ] # addi r12,r12,(tdata - there) (table at the end of the cave)
+      - [ be32, 0x00000000, 0x800C0000 ] # lwz r0,0(r12) (header: offset * 0x10000 + count)
+      - [ be32, 0x00000000, 0x2C000000 ] # cmpwi r0,0
+      - [ be32, 0x00000000, 0x4182002C ] # beq tdone
+      - [ be32, 0x00000000, 0x540B843E ] # srwi r11,r0,16
+      - [ be32, 0x00000000, 0x3D6B08D6 ] # addis r11,r11,0x8d6 (destination)
+      - [ be32, 0x00000000, 0x5400043E ] # clrlwi r0,r0,16 (count)
+      - [ be32, 0x00000000, 0x7C0903A6 ] # mtctr r0
+      - [ be32, 0x00000000, 0x840C0004 ] # lwzu r0,4(r12)
+      - [ be32, 0x00000000, 0x900B0000 ] # stw r0,0(r11)
+      - [ be32, 0x00000000, 0x396B0004 ] # addi r11,r11,4
+      - [ be32, 0x00000000, 0x4200FFF4 ] # bdnz tcopy
+      - [ be32, 0x00000000, 0x398C0004 ] # addi r12,r12,4
+      - [ be32, 0x00000000, 0x4BFFFFD0 ] # b tnext
+      - [ be32, 0x00000000, 0x819C0008 ] # lwz r12,8(r28) (resource name string)
       - [ be32, 0x00000000, 0x2C0C0000 ] # cmpwi r12,0
-      - [ be32, 0x00000000, 0x408200E4 ] # bne end (already built; the patch engine cannot write data into alloc memory, so the code builds it once)
-      - [ be32, 0x00000000, 0x3D8008D0 ] # lis r12,0x8d0
-      - [ be32, 0x00000000, 0x618C0100 ] # ori r12,r12,0x100
-      - [ be32, 0x00000000, 0x919B0014 ] # stw r12,0x14(r27) (points)
-      - [ be32, 0x00000000, 0x39800004 ] # li r12,4
-      - [ be32, 0x00000000, 0x919B0018 ] # stw r12,0x18(r27) (capacity)
-      - [ be32, 0x00000000, 0x3D803F80 ] # lis r12,0x3f80
-      - [ be32, 0x00000000, 0x919B0024 ] # stw r12,0x24(r27) (max value 1.0)
-      - [ be32, 0x00000000, 0x3D804000 ] # lis r12,0x4000
-      - [ be32, 0x00000000, 0x919B0028 ] # stw r12,0x28(r27) (2.0)
-      - [ be32, 0x00000000, 0x3D803F80 ] # lis r12,0x3f80
-      - [ be32, 0x00000000, 0x919B0034 ] # stw r12,0x34(r27) (1.0)
-      - [ be32, 0x00000000, 0x3D803F80 ] # lis r12,0x3f80
-      - [ be32, 0x00000000, 0x919B0038 ] # stw r12,0x38(r27) (1.0)
-      - [ be32, 0x00000000, 0x3D800100 ] # lis r12,0x100
-      - [ be32, 0x00000000, 0x919B0044 ] # stw r12,0x44(r27)
-      - [ be32, 0x00000000, 0x39800004 ] # li r12,4
-      - [ be32, 0x00000000, 0x919B0054 ] # stw r12,0x54(r27) (interpolator (+0x50, type 0 = linear): point count)
-      - [ be32, 0x00000000, 0x3D8008D0 ] # lis r12,0x8d0
-      - [ be32, 0x00000000, 0x618C0100 ] # ori r12,r12,0x100
-      - [ be32, 0x00000000, 0x919B0058 ] # stw r12,0x58(r27) (interpolator points)
-      - [ be32, 0x00000000, 0x39800004 ] # li r12,4
-      - [ be32, 0x00000000, 0x919B005C ] # stw r12,0x5c(r27)
-      - [ be32, 0x00000000, 0x39800003 ] # li r12,3
-      - [ be32, 0x00000000, 0x919B0068 ] # stw r12,0x68(r27) (segment count)
-      - [ be32, 0x00000000, 0x3D8008D0 ] # lis r12,0x8d0
-      - [ be32, 0x00000000, 0x618C0140 ] # ori r12,r12,0x140
-      - [ be32, 0x00000000, 0x919B006C ] # stw r12,0x6c(r27) (segment slopes)
-      - [ be32, 0x00000000, 0x39800003 ] # li r12,3
-      - [ be32, 0x00000000, 0x919B0070 ] # stw r12,0x70(r27)
-      - [ be32, 0x00000000, 0x3980FFFF ] # li r12,-1
-      - [ be32, 0x00000000, 0x919B0078 ] # stw r12,0x78(r27) (cached segment index (none))
-      - [ be32, 0x00000000, 0x3D803CA3 ] # lis r12,0x3ca3
-      - [ be32, 0x00000000, 0x618CD70A ] # ori r12,r12,0xd70a
-      - [ be32, 0x00000000, 0x919B0108 ] # stw r12,0x108(r27) (point (0.02, 0.4))
-      - [ be32, 0x00000000, 0x3D803ECC ] # lis r12,0x3ecc
-      - [ be32, 0x00000000, 0x618CCCCD ] # ori r12,r12,0xcccd
-      - [ be32, 0x00000000, 0x919B010C ] # stw r12,0x10c(r27)
-      - [ be32, 0x00000000, 0x3D803E05 ] # lis r12,0x3e05
-      - [ be32, 0x00000000, 0x618C1EB8 ] # ori r12,r12,0x1eb8
-      - [ be32, 0x00000000, 0x919B0110 ] # stw r12,0x110(r27) (point (0.13, 0.75))
-      - [ be32, 0x00000000, 0x3D803F40 ] # lis r12,0x3f40
-      - [ be32, 0x00000000, 0x919B0114 ] # stw r12,0x114(r27)
-      - [ be32, 0x00000000, 0x3D803F80 ] # lis r12,0x3f80
-      - [ be32, 0x00000000, 0x919B0118 ] # stw r12,0x118(r27) (point (1, 1))
-      - [ be32, 0x00000000, 0x3D803F80 ] # lis r12,0x3f80
-      - [ be32, 0x00000000, 0x919B011C ] # stw r12,0x11c(r27)
-      - [ be32, 0x00000000, 0x3D8041A0 ] # lis r12,0x41a0
-      - [ be32, 0x00000000, 0x919B0140 ] # stw r12,0x140(r27) (slope 20.0)
-      - [ be32, 0x00000000, 0x3D80404B ] # lis r12,0x404b
-      - [ be32, 0x00000000, 0x618CA2E9 ] # ori r12,r12,0xa2e9
-      - [ be32, 0x00000000, 0x919B0144 ] # stw r12,0x144(r27) (slope 3.1818182)
-      - [ be32, 0x00000000, 0x3D803E93 ] # lis r12,0x3e93
-      - [ be32, 0x00000000, 0x618C205E ] # ori r12,r12,0x205e
-      - [ be32, 0x00000000, 0x919B0148 ] # stw r12,0x148(r27) (slope 0.2873563)
-      - [ be32, 0x00000000, 0x39800004 ] # li r12,4
-      - [ be32, 0x00000000, 0x919B0010 ] # stw r12,0x10(r27) (point count (last: the object is complete))
+      - [ be32, 0x00000000, 0x418201F4 ] # beq end
+      - [ be32, 0x00000000, 0x816C0010 ] # lwz r11,0x10(r12) (name characters 0..3)
+      - [ be32, 0x00000000, 0x818C0014 ] # lwz r12,0x14(r12) (name characters 4..7)
+      - [ be32, 0x00000000, 0x3C004465 ] # lis r0,0x4465
+      - [ be32, 0x00000000, 0x60006661 ] # ori r0,r0,0x6661 ("Defa")
+      - [ be32, 0x00000000, 0x7C0B0000 ] # cmpw r11,r0
+      - [ be32, 0x00000000, 0x4082001C ] # bne lnp
+      - [ be32, 0x00000000, 0x3C00756C ] # lis r0,0x756c
+      - [ be32, 0x00000000, 0x6000744A ] # ori r0,r0,0x744a ("ultJ": DefaultJoystickSettings)
+      - [ be32, 0x00000000, 0x7C0C0000 ] # cmpw r12,r0
+      - [ be32, 0x00000000, 0x408201CC ] # bne end
+      - [ be32, 0x00000000, 0x3D8008D6 ] # lis r12,0x8d6 (Killzone 3 DefaultJoystickSettings LookCurve)
+      - [ be32, 0x00000000, 0x4800001C ] # b use
+      - [ be32, 0x00000000, 0x3C004C6E ] # lis r0,0x4c6e
+      - [ be32, 0x00000000, 0x6000505F ] # ori r0,r0,0x505f ("LnP_": cover JoystickSettings)
+      - [ be32, 0x00000000, 0x7C0B0000 ] # cmpw r11,r0
+      - [ be32, 0x00000000, 0x408201B4 ] # bne end (other JoystickSettings: unchanged)
+      - [ be32, 0x00000000, 0x3D8008D6 ] # lis r12,0x8d6
+      - [ be32, 0x00000000, 0x398C0400 ] # addi r12,r12,0x400 (Killzone 3 LnP_JoystickSettings LookCurve)
+      - [ be32, 0x00000000, 0x61830000 ] # ori r3,r12,0 (the Killzone 3 curve)
+      - [ be32, 0x00000000, 0x480001A4 ] # b end (the table below is data, never executed)
+      - [ be32, 0x00000000, 0x00140002 ] # data at +0x14: 2 words
+      - [ be32, 0x00000000, 0x08D60100 ]
+      - [ be32, 0x00000000, 0x0000000B ]
+      - [ be32, 0x00000000, 0x00240002 ] # data at +0x24: 2 words
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x00340002 ] # data at +0x34: 2 words
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x00440001 ] # data at +0x44: 1 words
+      - [ be32, 0x00000000, 0x01000000 ]
+      - [ be32, 0x00000000, 0x00540003 ] # data at +0x54: 3 words
+      - [ be32, 0x00000000, 0x0000000B ]
+      - [ be32, 0x00000000, 0x08D60100 ]
+      - [ be32, 0x00000000, 0x0000000B ]
+      - [ be32, 0x00000000, 0x00680005 ] # data at +0x68: 5 words
+      - [ be32, 0x00000000, 0x0000000A ]
+      - [ be32, 0x00000000, 0x08D60180 ]
+      - [ be32, 0x00000000, 0x0000000A ]
+      - [ be32, 0x00000000, 0x00000000 ]
+      - [ be32, 0x00000000, 0xFFFFFFFF ]
+      - [ be32, 0x00000000, 0x01080014 ] # data at +0x108: 20 words
+      - [ be32, 0x00000000, 0x3E800000 ]
+      - [ be32, 0x00000000, 0x3C1374BC ]
+      - [ be32, 0x00000000, 0x3EC00000 ]
+      - [ be32, 0x00000000, 0x3CB851EC ]
+      - [ be32, 0x00000000, 0x3F000000 ]
+      - [ be32, 0x00000000, 0x3D47AE14 ]
+      - [ be32, 0x00000000, 0x3F200000 ]
+      - [ be32, 0x00000000, 0x3DC00000 ]
+      - [ be32, 0x00000000, 0x3F3D70A4 ]
+      - [ be32, 0x00000000, 0x3E1D70A4 ]
+      - [ be32, 0x00000000, 0x3F570A3D ]
+      - [ be32, 0x00000000, 0x3E75C28F ]
+      - [ be32, 0x00000000, 0x3F67AE14 ]
+      - [ be32, 0x00000000, 0x3EACCCCD ]
+      - [ be32, 0x00000000, 0x3F733333 ]
+      - [ be32, 0x00000000, 0x3EE66666 ]
+      - [ be32, 0x00000000, 0x3F7FBE77 ]
+      - [ be32, 0x00000000, 0x3F400000 ]
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x0180000A ] # data at +0x180: 10 words
+      - [ be32, 0x00000000, 0x3D1374BC ]
+      - [ be32, 0x00000000, 0x3DDD2F1C ]
+      - [ be32, 0x00000000, 0x3E570A3C ]
+      - [ be32, 0x00000000, 0x3EB851EC ]
+      - [ be32, 0x00000000, 0x3F0590B2 ]
+      - [ be32, 0x00000000, 0x3F5CCCD1 ]
+      - [ be32, 0x00000000, 0x3FC00002 ]
+      - [ be32, 0x00000000, 0x401FFFFA ]
+      - [ be32, 0x00000000, 0x40C3EB14 ]
+      - [ be32, 0x00000000, 0x437A00D3 ]
+      - [ be32, 0x00000000, 0x04100003 ] # data at +0x410: 3 words
+      - [ be32, 0x00000000, 0x00000009 ]
+      - [ be32, 0x00000000, 0x08D60500 ]
+      - [ be32, 0x00000000, 0x00000009 ]
+      - [ be32, 0x00000000, 0x04240002 ] # data at +0x424: 2 words
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x04340002 ] # data at +0x434: 2 words
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x3F000000 ]
+      - [ be32, 0x00000000, 0x04440001 ] # data at +0x444: 1 words
+      - [ be32, 0x00000000, 0x01000000 ]
+      - [ be32, 0x00000000, 0x04540003 ] # data at +0x454: 3 words
+      - [ be32, 0x00000000, 0x00000009 ]
+      - [ be32, 0x00000000, 0x08D60500 ]
+      - [ be32, 0x00000000, 0x00000009 ]
+      - [ be32, 0x00000000, 0x04680005 ] # data at +0x468: 5 words
+      - [ be32, 0x00000000, 0x00000008 ]
+      - [ be32, 0x00000000, 0x08D60580 ]
+      - [ be32, 0x00000000, 0x00000008 ]
+      - [ be32, 0x00000000, 0x00000000 ]
+      - [ be32, 0x00000000, 0xFFFFFFFF ]
+      - [ be32, 0x00000000, 0x05080010 ] # data at +0x508: 16 words
+      - [ be32, 0x00000000, 0x3E800000 ]
+      - [ be32, 0x00000000, 0x3BE51CE5 ]
+      - [ be32, 0x00000000, 0x3EBF5F0B ]
+      - [ be32, 0x00000000, 0x3C9BA0A5 ]
+      - [ be32, 0x00000000, 0x3F05230C ]
+      - [ be32, 0x00000000, 0x3D133D95 ]
+      - [ be32, 0x00000000, 0x3F2F44F6 ]
+      - [ be32, 0x00000000, 0x3D96E900 ]
+      - [ be32, 0x00000000, 0x3F56616B ]
+      - [ be32, 0x00000000, 0x3E03FB37 ]
+      - [ be32, 0x00000000, 0x3F6BB42D ]
+      - [ be32, 0x00000000, 0x3E536C9C ]
+      - [ be32, 0x00000000, 0x3F7988A0 ]
+      - [ be32, 0x00000000, 0x3EA30143 ]
+      - [ be32, 0x00000000, 0x3F800000 ]
+      - [ be32, 0x00000000, 0x3F000000 ]
+      - [ be32, 0x00000000, 0x05800008 ] # data at +0x580: 8 words
+      - [ be32, 0x00000000, 0x3CE51CE5 ]
+      - [ be32, 0x00000000, 0x3DC6A671 ]
+      - [ be32, 0x00000000, 0x3DED48FF ]
+      - [ be32, 0x00000000, 0x3E6ACF39 ]
+      - [ be32, 0x00000000, 0x3EB8FEA5 ]
+      - [ be32, 0x00000000, 0x3F6E70F8 ]
+      - [ be32, 0x00000000, 0x400490DB ]
+      - [ be32, 0x00000000, 0x40E61A88 ]
+      - [ be32, 0x00000000, 0x00100001 ] # data at +0x10: 1 words
+      - [ be32, 0x00000000, 0x0000000B ]
+      - [ be32, 0x00000000, 0x00000000 ] # end of data
   "Killzone 3 Sprint Look Speed":
     Games: *kz2_disc101title
     Author: "digant73"
@@ -58811,6 +60144,219 @@ PPU-29b55f3bbfb65263856ba7df058aea6d21a7199f:
       - [ be32, 0x0016ea40, 0xC0443058 ] # lfs f2,0x268(r4) -> lfs f2,0x43058 (constant 0.5 instead of SoldierResource SprintAimSpeedFactor 0.38, look x)
       - [ be32, 0x0016ea54, 0x3CC00004 ] # lwz r6,0xc4(r30) -> lis r6,4
       - [ be32, 0x0016ea58, 0xC0263058 ] # lfs f1,0x268(r6) -> lfs f1,0x43058 (constant 0.5, look y)
+  "Logic Rate":
+    Games: *kz2_disc101title
+    Author: "digant73"
+    Notes: "Runs the game logic at the selected rate instead of 15 updates per second: 60 Hz (the controls react up to four times as fast and the view moves on every frame above 30 FPS; physics at 60 Hz), 30 Hz (default: twice as fast, as Killzone 3) or 15 Hz (the original rate, through the same code); at 30 and 15 Hz the physics keeps its original 30 Hz step. Below the selected rate in FPS the logic runs one longer update per frame (whole steps of the rate, up to 1/15 s) instead of slowing down, so the game keeps its real speed down to 15 FPS. Timers, animations, characters and scripted sequences keep their real speed. Animated characters are drawn with a smooth pose (it follows the current pose over about 1/15 s instead of being blended between the last two logic updates), and the foot placement IK keeps its 15 Hz smoothing and pelvis gain, so walking on stairs looks as at the original rate. Higher rates need more CPU."
+    Configurable Values:
+      "Logic Rate (Hz)":
+        Type: long_enum
+        Value: 30
+        Allowed Values:
+          "15 Hz": 15
+          "30 Hz": 30
+          "60 Hz": 60
+    Patch Version: 1.0
+    Patch:
+      # ==== Shared state ====
+      - [ alloc, 0x08DF0000, 0x10000 ] # drawn pose smoothing state: 2048 slots of 8 bytes (rep, render time of its last blend); logic rate state V at +0x7f00 (update decision)
+      # ==== Update decision: variable step in whole steps of the selected rate, up to 1/15 s ====
+      - [ be32, 0x00f2a1d4, 0x3C888889 ] # fixed logic step 1/15 s -> 1/60 s (original 0x3D888889)
+      - [ be32, 0x0024f0e8, 0x3C888889 ] # world time per logic update 1/30 s -> 1/60 s
+      - [ be32, 0x0024f370, 0x48000054 ] # b 0x24f3c4 (was ble): the frame time clamp after the consecutive update limit (timer = previous + one world step, a slow down) is skipped; the gap limit below already bounds an update to 4 / 60 s
+      - [ be32, 0x0024f3d0, 0x3C6000C1 ] # lis r3,0xc1 (was lis r3,0xf3)
+      - [ be32, 0x0024f3d8, 0x386330A0 ] # addi r3,r3,0x30a0 (was -0x5e2c): the timer may run at most 0.067 s (read-only table value 0xc130a0) ahead of the next logic time instead of one step, so with updates started only when due one update can cover 4 / 60 s and the game keeps real speed down to 15 FPS
+      - [ be32, 0x0024f40c, 0x3C6000C1 ] # lis r3,0xc1 (was lis r3,0xf3)
+      - [ be32, 0x0024f414, 0x386330A0 ] # addi r3,r3,0x30a0 (was -0x5e2c): frame time in microseconds of a frame limited there = 0.067 s
+      - [ calloc, 0x0024f564, 52 ] # fcmpu cr0,f1,f2 (update decision: timer >= logic time) -> variable step: no update while the timer is before the logic time (an update started early would put the logic ahead of the render time, which the representation extrapolation clamps to 0, a jerk); n = q * (1 + whole steps of the selected rate the timer is past the logic time), q = 60 / rate sixtieths of a second, at most 4 (the gap limit keeps the timer within 0.067 s; the clamp also covers the budget path, which moves the timer by one step per frame); the step n / 60 is written to the logic step 0xf2a1d4 (the scheduler adds it to the logic time after the update) and the state block V is filled
+      - [ be32, 0x00000000, 0xFC011000 ] # fcmpu cr0,f1,f2 (original instruction)
+      - [ be32, 0x00000000, 0x418000CC ] # blt -> 52 (no update: cr0 lt, the original blt skips the update)
+      - [ be32, 0x00000000, 0xEC611028 ] # fsubs f3,f1,f2
+      - [ be32, 0x00000000, 0xECA3E024 ] # fdivs f5,f3,f28 (f28 = 1/60)
+      - [ be32, 0x00000000, 0xFC00281E ] # fctiwz f0,f5 (round toward zero: whole steps past the logic time)
+      - [ be32, 0x00000000, 0xD80100B0 ] # stfd f0,0xb0(r1)
+      - [ be32, 0x00000000, 0x806100B4 ] # lwz r3,0xb4(r1) (j = whole sixtieths past the logic time)
+      - [ be32, 0x00000000, 0x48000005 ] # bl +4 (the link register is saved by this function)
+      - [ be32, 0x00000000, 0x7CA802A6 ] # mflr r5
+      - [ be32, 0x00000000, 0x48000008 ] # b +0x8 (over the rate: the calloc scan follows only reachable words)
+      - [ be32, 0x00000000, "Logic Rate (Hz)" ] # configurable value: logic rate in Hz (15, 30 or 60), 30 by default
+      - [ be32, 0x00000000, 0x80A50008 ] # lwz r5,0x8(r5) (rate)
+      - [ be32, 0x00000000, 0x38C0003C ] # li r6,60
+      - [ be32, 0x00000000, 0x7CA62B96 ] # divwu r5,r6,r5 (q = 60 / rate: 4, 2 or 1 sixtieths per step)
+      - [ be32, 0x00000000, 0x7C632B96 ] # divwu r3,r3,r5 (whole steps of the rate past the logic time)
+      - [ be32, 0x00000000, 0x38630001 ] # addi r3,r3,1
+      - [ be32, 0x00000000, 0x7C6329D6 ] # mullw r3,r3,r5 (n = q * steps, in sixtieths)
+      - [ be32, 0x00000000, 0x2C030004 ] # cmpwi r3,4 (at most 4 / 60 s = 1/15 s, a multiple of every q)
+      - [ be32, 0x00000000, 0x40810008 ] # ble -> 20
+      - [ be32, 0x00000000, 0x38600004 ] # li r3,4
+      - [ be32, 0x00000000, 0x3C8008DF ] # lis r4,0x8df (V = 0x08df7f00)
+      - [ be32, 0x00000000, 0x90647F00 ] # stw r3,0x7f00(r4) (V+0: n)
+      - [ be32, 0x00000000, 0xF8A100B0 ] # std r5,0xb0(r1)
+      - [ be32, 0x00000000, 0xC90100B0 ] # lfd f8,0xb0(r1)
+      - [ be32, 0x00000000, 0xFD00469C ] # fcfid f8,f8 (q, exact; kept in f8 for q - 2 and q - 4 below)
+      - [ be32, 0x00000000, 0xF86100B0 ] # std r3,0xb0(r1) (n also read at 0x24f5e0)
+      - [ be32, 0x00000000, 0xC80100B0 ] # lfd f0,0xb0(r1)
+      - [ be32, 0x00000000, 0xFC00069C ] # fcfid f0,f0 (n, exact)
+      - [ be32, 0x00000000, 0xD0047F0C ] # stfs f0,0x7f0c(r4) (V+0xc: n)
+      - [ be32, 0x00000000, 0xECA00732 ] # fmuls f5,f0,f28 (step n / 60)
+      - [ be32, 0x00000000, 0x3CA000F3 ] # lis r5,0xf3
+      - [ be32, 0x00000000, 0xD0A5A1D4 ] # stfs f5,-0x5e2c(r5) (logic step 0xf2a1d4)
+      - [ be32, 0x00000000, 0x3CA00069 ] # lis r5,0x69
+      - [ be32, 0x00000000, 0xC085E394 ] # lfs f4,-0x1c6c(r5) (1.0, read-only constant 0x68e394)
+      - [ be32, 0x00000000, 0xECC42824 ] # fdivs f6,f4,f5
+      - [ be32, 0x00000000, 0xD0C47F10 ] # stfs f6,0x7f10(r4) (V+0x10: rate 60 / n)
+      - [ be32, 0x00000000, 0xC0E5E38C ] # lfs f7,-0x1c74(r5) (0.6^(1/4), constant 0x68e38c of this patch)
+      - [ be32, 0x00000000, 0xFCC03890 ] # fmr f6,f7
+      - [ be32, 0x00000000, 0x7C6903A6 ] # mtctr r3
+      - [ be32, 0x00000000, 0x4240000C ] # bdz -> 42
+      - [ be32, 0x00000000, 0xECC601F2 ] # fmuls f6,f6,f7
+      - [ be32, 0x00000000, 0x4BFFFFF8 ] # b -> 39
+      - [ be32, 0x00000000, 0xD0C47F14 ] # stfs f6,0x7f14(r4) (V+0x14: 0.6^(n/4))
+      - [ be32, 0x00000000, 0xECC43028 ] # fsubs f6,f4,f6
+      - [ be32, 0x00000000, 0xD0C47F18 ] # stfs f6,0x7f18(r4) (V+0x18)
+      - [ be32, 0x00000000, 0xECE4202A ] # fadds f7,f4,f4 (2.0)
+      - [ be32, 0x00000000, 0xECC83828 ] # fsubs f6,f8,f7
+      - [ be32, 0x00000000, 0xD0C47F24 ] # stfs f6,0x7f24(r4) (V+0x24: q - 2, >= 0 at 30 and 15 Hz)
+      - [ be32, 0x00000000, 0xECE7382A ] # fadds f7,f7,f7 (4.0)
+      - [ be32, 0x00000000, 0xECC83828 ] # fsubs f6,f8,f7
+      - [ be32, 0x00000000, 0xD0C47F28 ] # stfs f6,0x7f28(r4) (V+0x28: q - 4, >= 0 at 15 Hz)
+      - [ be32, 0x00000000, 0x4C000182 ] # crclr lt (update: the original blt is not taken)
+      - [ be32, 0x0024f5e0, 0x836100B4 ] # lwz r27,0xb4(r1) (was li r27,2): world steps requested when the logic is due = n, left on the stack by the update decision (std r3,0xb0(r1)); one when not due (li r27,1 above, a step run ahead, as before)
+      - [ be32, 0x0024f5e8, 0x60000000 ] # nop (was li r27,2, the cap of the world steps per frame): n world accumulator calls of 1/60 s in an update of n / 60 s (physics steps of 1/30 or 1/60 s: world creation cave), minus the call run ahead
+      - [ calloc, 0x00251e44, 11 ] # lfs f1,0(r30) (world creation: fixed physics step 1/30 s from 0x251db0, stored at world +0x74 by the setter called next; the world runs a physics step each time its accumulator, fed n times 1/60 s per logic update, reaches it) -> 1/30 s at 15 and 30 Hz (the original physics rate), 1/60 s at 60 Hz (a physics step on every logic update)
+      - [ be32, 0x00000000, 0xC03E0000 ] # lfs f1,0x0(r30) (original instruction: 1/30 s)
+      - [ be32, 0x00000000, 0x48000005 ] # bl +4 (the link register is saved by this function)
+      - [ be32, 0x00000000, 0x7C8802A6 ] # mflr r4 (r4 / r5 / f0 are free: the setter next takes r3 and f1)
+      - [ be32, 0x00000000, 0x4800000C ] # b +0xc (over the data: the calloc scan follows only reachable words)
+      - [ be32, 0x00000000, "Logic Rate (Hz)" ] # configurable value: logic rate in Hz (15, 30 or 60), 30 by default
+      - [ be32, 0x00000000, 0x3F000000 ] # .float 0.5
+      - [ be32, 0x00000000, 0x80A40008 ] # lwz r5,0x8(r4) (rate)
+      - [ be32, 0x00000000, 0x2C05001E ] # cmpwi r5,30
+      - [ be32, 0x00000000, 0x4081000C ] # ble +0xc (15 and 30 Hz: 1/30 s)
+      - [ be32, 0x00000000, 0xC004000C ] # lfs f0,0xc(r4) (0.5)
+      - [ be32, 0x00000000, 0xEC210032 ] # fmuls f1,f1,f0 (60 Hz: 1/60 s)
+      # ==== Scripted sequences: time and ticks follow the logic time (ticks are 15 per second in the data) ====
+      - [ be32, 0x001d7df4, 0x899F011E ] # lbz r12,0x11e(r31) (was cmpwi r30,1; the held check uses the cr0 of cmpwi r3,0) (update phase 0..3, unused padding byte of the sequence)
+      - [ be32, 0x001d7dfc, 0x40820020 ] # bne 0x1d7e1c (was li r3,0: the sequence is held, tick and phase unchanged)
+      - [ calloc, 0x001d7e00, 3 ] # addi r12,r12,1 (sequence update phase + 1 per update, entry above) -> + n, the update length in 1/60 s
+      - [ be32, 0x00000000, 0x3D6008DF ] # lis r11,0x8df
+      - [ be32, 0x00000000, 0x816B7F00 ] # lwz r11,0x7f00(r11) (n)
+      - [ be32, 0x00000000, 0x7D8C5A14 ] # add r12,r12,r11
+      - [ be32, 0x001d7e04, 0x5580F0BE ] # srwi r0,r12,2 (tick + 1 every 4/60 s of logic time: event start ticks, durations and end ticks are 15 per second in the data)
+      - [ be32, 0x001d7e08, 0x558C07BE ] # clrlwi r12,r12,30
+      - [ be32, 0x001d7e0c, 0x999F011E ] # stb r12,0x11e(r31)
+      - [ be32, 0x001d7e14, 0x7C630214 ] # add r3,r3,r0 (was addic r3,r3,1)
+      - [ be32, 0x001d76d0, 0x3BC00000 ] # li r30,0 (was lfs f1,0.0 from the constant pool; sequence start)
+      - [ be32, 0x001d76d4, 0x9BDF011E ] # stb r30,0x11e(r31) (was li r30,0): the start also clears the phase byte, so a restarted sequence counts its time from 0 like a new one
+      - [ be32, 0x001d76ec, 0x93DF0124 ] # stw r30,0x124(r31) (was stfs f1,0x124): sequence time 0.0 written as integer 0, same bits
+      - [ be32, 0x001d71d0, 0x3C800025 ] # lis r4,0x25 (was 0xf3)
+      - [ be32, 0x001d71dc, 0x3884F0E8 ] # addi r4,r4,-0xf18 (was -0x5e2c): sequence time = (4 * tick + phase) * 1/60 (0x24f0e8) instead of * logic step
+      - [ calloc, 0x001d71cc, 5 ] # li r3,0x128 (sequence time = tick * step) -> sequence time = (4 * tick + phase) * 1/60, so it advances with every logic update
+      - [ be32, 0x00000000, 0x807F0128 ] # lwz r3,0x128(r31)
+      - [ be32, 0x00000000, 0x881F011E ] # lbz r0,0x11e(r31)
+      - [ be32, 0x00000000, 0x5060103A ] # rlwimi r0,r3,2,0,29 (r0 = 4 * tick + phase)
+      - [ be32, 0x00000000, 0x901F0124 ] # stw r0,0x124(r31) (integer, converted and multiplied by 1/60 (entries above) by the original vector code)
+      - [ be32, 0x00000000, 0x38600124 ] # li r3,0x124 (the original lvlx loads +0x124 instead of the tick)
+      # ==== Timers and durations in seconds instead of logic updates ====
+      - [ calloc, 0x001ec244, 6 ] # fadds f2,f2,f3 (heat += TemperaturePerBullet, on every logic update while firing) -> heat += TemperaturePerBullet * n / 4, the original heat per second at 15 updates per second
+      - [ be32, 0x00000000, 0xC084F070 ] # lfs f4,-0xf90(r4) (constant 0.5 in the executable, r4 = constant base of the function)
+      - [ be32, 0x00000000, 0xEC840132 ] # fmuls f4,f4,f4 (0.25)
+      - [ be32, 0x00000000, 0x3D6008DF ] # lis r11,0x8df
+      - [ be32, 0x00000000, 0xC0AB7F0C ] # lfs f5,0x7f0c(r11) (n)
+      - [ be32, 0x00000000, 0xEC840172 ] # fmuls f4,f4,f5
+      - [ be32, 0x00000000, 0xEC43113A ] # fmadds f2,f3,f4,f2
+      - [ calloc, 0x00679708, 2 ] # lfs f1,4(r30) (destructibility: self-destruct / DamageTickTime timer -= 1/15 s per update, constant 0x679644) -> logic step
+      - [ be32, 0x00000000, 0x3C6000F3 ] # lis r3,0xf3
+      - [ be32, 0x00000000, 0xC023A1D4 ] # lfs f1,-0x5e2c(r3)
+      - [ calloc, 0x00679724, 2 ] # lfs f1,4(r30) (destructibility: second timer) -> logic step
+      - [ be32, 0x00000000, 0x3C6000F3 ] # lis r3,0xf3
+      - [ be32, 0x00000000, 0xC023A1D4 ] # lfs f1,-0x5e2c(r3)
+      - [ calloc, 0x006799e0, 2 ] # lfs f1,4(r30) (destructibility: RemoveWhenDeadDelay timer) -> logic step
+      - [ be32, 0x00000000, 0x3C6000F3 ] # lis r3,0xf3
+      - [ be32, 0x00000000, 0xC023A1D4 ] # lfs f1,-0x5e2c(r3)
+      - [ calloc, 0x00681340, 2 ] # lfs f3,8(r30) (camera entities: activate / deactivate blend timer += 1/15 s per update, constant 0x6812e8) -> logic step
+      - [ be32, 0x00000000, 0x3C6000F3 ] # lis r3,0xf3
+      - [ be32, 0x00000000, 0xC063A1D4 ] # lfs f3,-0x5e2c(r3)
+      - [ be32, 0x0067ca88, 0x3F8000F3 ] # lis r28,0xf3 (was 0x68)
+      - [ be32, 0x0067ca90, 0x3B9CA1D4 ] # addi r28,r28,-0x5e2c: movers, time step of the keyframed body velocity (read at 0x67cb00, was the 1/15 constant 0x67ca60) = logic step
+      - [ be32, 0x0067c85c, 0x3F6000F3 ] # lis r27,0xf3 (was 0x68)
+      - [ be32, 0x0067c878, 0x3B7BA1D4 ] # addi r27,r27,-0x5e2c: movers, second body drive (read at 0x67c994, was the 1/15 constant 0x67c838) = logic step
+      - [ calloc, 0x0068ff90, 2 ] # lfs f4,0x24(r19) (physics hull: logic update length 1/15 s, constant 0x68fc74, for the world sub-step count) -> logic step: update length / world fixed step - 1 sub-steps, like the physics steps of the world
+      - [ be32, 0x00000000, 0x3C6000F3 ] # lis r3,0xf3
+      - [ be32, 0x00000000, 0xC083A1D4 ] # lfs f4,-0x5e2c(r3)
+      - [ be32, 0x00152220, 0x3F800000 ] # soldier grenade ejector action: at most one action every 15 logic updates (15.0 * step at 0x152284) -> 1.0 s, multiply removed below (original 15.0)
+      - [ be32, 0x00152284, 0x60000000 ] # nop (was fmuls f1,f3,f1: * logic step)
+      - [ be32, 0x00163a4c, 0x3F19999A ] # humanoid fall-over state: remaining time compared with 9 logic updates (9.0 * step at 0x163ac4) -> 0.6 s (original 9.0)
+      - [ be32, 0x00163ac4, 0x60000000 ] # nop (was fmuls f2,f3,f2: * logic step)
+      - [ be32, 0x0017b490, 0x3F19999A ] # soldier action: time left compared with 9 logic updates (9.0 * step at 0x17b4c8) -> 0.6 s (original 9.0)
+      - [ be32, 0x0017b4c8, 0x60000000 ] # nop (was fmuls f1,f3,f1: * logic step)
+      - [ be32, 0x00239f0c, 0x3F2AAAAB ] # humanoid mover: animation sampled 10 logic updates ahead (10.0 * step at 0x23a0b0) -> 0.6667 s (original 10.0)
+      - [ be32, 0x0023a0b0, 0x60000000 ] # nop (was fmuls f1,f2,f1: * logic step)
+      # ==== Smoothing with the time constants of 15 Hz ====
+      - [ calloc, 0x0017f774, 13 ] # fmadds f31,f1,f28,f31 (humanoid walk state: smoothed move speed += (target - speed) * k, once per logic update) -> factor 1 - (1 - k)^(n/4), the same smoothing time in seconds as at 15 Hz
+      - [ be32, 0x00000000, 0xC05C0018 ] # lfs f2,0x18(r28) (1.0 in the constant pool of the function)
+      - [ be32, 0x00000000, 0xEC62E028 ] # fsubs f3,f2,f28
+      - [ be32, 0x00000000, 0xEC60182C ] # fsqrts f3,f3
+      - [ be32, 0x00000000, 0xEC60182C ] # fsqrts f3,f3 ((1 - k)^(1/4))
+      - [ be32, 0x00000000, 0x3D6008DF ] # lis r11,0x8df
+      - [ be32, 0x00000000, 0x816B7F00 ] # lwz r11,0x7f00(r11) (n)
+      - [ be32, 0x00000000, 0xFC801890 ] # fmr f4,f3
+      - [ be32, 0x00000000, 0x356BFFFF ] # addic. r11,r11,-1
+      - [ be32, 0x00000000, 0x4081000C ] # ble -> 11
+      - [ be32, 0x00000000, 0xEC630132 ] # fmuls f3,f3,f4
+      - [ be32, 0x00000000, 0x4BFFFFF4 ] # b -> 7
+      - [ be32, 0x00000000, 0xEC621828 ] # fsubs f3,f2,f3
+      - [ be32, 0x00000000, 0xEFE1F8FA ] # fmadds f31,f1,f3,f31
+      - [ be32, 0x0068e38c, 0x3F614F01 ] # foot placement 0.6 -> 0.6^(1/4) (original 0x3F19999A): base of the 0.6^(n/4) built by the update decision for the smoothed vertical speed (0x68e4dc / 0x68e4e4), which selects PelvisFeedbackGainUp / PelvisFeedbackDown for the IK pelvis weight (0x68e578 .. 0x68e590)
+      - [ calloc, 0x0068e4dc, 2 ] # lfs f3,8(r26) (foot placement: smoothed vertical speed = old * 0.6 + speed * 0.4 per update, constants 0x68e388 / 0x68e38c) -> 1 - 0.6^(n/4) and 0.6^(n/4) (next entry), the same smoothing time as at 15 Hz
+      - [ be32, 0x00000000, 0x3F6008DF ] # lis r27,0x8df (r27 is reloaded at 0x68e4f4)
+      - [ be32, 0x00000000, 0xC07B7F18 ] # lfs f3,0x7f18(r27) (V+0x18)
+      - [ be32, 0x0068e4e4, 0xC0BB7F14 ] # lfs f5,0x7f14(r27) (was lfs f5,0xc(r26)): V+0x14 = 0.6^(n/4)
+      - [ calloc, 0x0068e58c, 16 ] # fmuls f1,f1,f2 (foot placement IK pelvis feedback gain P+0x50, applied on every logic update) -> sign(r) * (1 - (1 - abs(r))^(q/4)) for every update length n (the 15 Hz gain per 1/15 s over 4 / q updates) (the pelvis rest height depends on the gain: a gain following n moved the body up and down whenever n changed)
+      - [ be32, 0x00000000, 0xEC2100B2 ] # fmuls f1,f1,f2 (original instruction: pelvis feedback gain r)
+      - [ be32, 0x00000000, 0xC01A0014 ] # lfs f0,0x14(r26) (1.0, constant pool 0x68e380)
+      - [ be32, 0x00000000, 0xFC600A10 ] # fabs f3,f1
+      - [ be32, 0x00000000, 0xFC030000 ] # fcmpu cr0,f3,f0 (abs(r) against 1.0)
+      - [ be32, 0x00000000, 0x41810030 ] # bgt -> 16 (abs(r) > 1: unchanged)
+      - [ be32, 0x00000000, 0xEC801828 ] # fsubs f4,f0,f3 (1 - abs(r))
+      - [ be32, 0x00000000, 0xECA0202C ] # fsqrts f5,f4 ((1 - abs(r))^(1/2))
+      - [ be32, 0x00000000, 0xECC0282C ] # fsqrts f6,f5 ((1 - abs(r))^(1/4))
+      - [ be32, 0x00000000, 0x3D6008DF ] # lis r11,0x8df (V; r11 is free before the setter call 0x649038, which takes r3 and f1)
+      - [ be32, 0x00000000, 0xC0EB7F24 ] # lfs f7,0x7f24(r11) (q - 2)
+      - [ be32, 0x00000000, 0xFCC7316E ] # fsel f6,f7,f5,f6 (^(1/2) at 30 and 15 Hz)
+      - [ be32, 0x00000000, 0xC0EB7F28 ] # lfs f7,0x7f28(r11) (q - 4)
+      - [ be32, 0x00000000, 0xFC87312E ] # fsel f4,f7,f4,f6 ((1 - abs(r))^(q/4): the 15 Hz gain per 1/15 s over 4 / q updates)
+      - [ be32, 0x00000000, 0xEC602028 ] # fsubs f3,f0,f4
+      - [ be32, 0x00000000, 0xFC801850 ] # fneg f4,f3
+      - [ be32, 0x00000000, 0xFC2120EE ] # fsel f1,f1,f3,f4 (sign of r kept)
+      # ==== Drawn motion: extrapolation at the rate of the last update and smooth pose ====
+      - [ calloc, 0x00676ca8, 2 ] # lfs f2,8(r6) (entity representations: shown position extrapolated by (render time - last update time) * 15, constant 0x676c40) -> * 60 / n, the rate of the last update
+      - [ be32, 0x00000000, 0x3CE008DF ] # lis r7,0x8df
+      - [ be32, 0x00000000, 0xC0477F10 ] # lfs f2,0x7f10(r7) (V+0x10)
+      - [ be32, 0x00699c10, 0x38A00000 ] # li r5,0 (was li r5,3): the two entries of the animation rep keep their own local pose buffers, so the other entry holds the last pose drawn for this rep (the entry index flips on every blend)
+      - [ calloc, 0x00699c74, 22 ] # clrldi r7,r7,32 (before the pose blend job 0x699a48: A = previous model pose, B = current, factor = rep alpha) -> A = the last pose drawn for this rep, factor = dt / (dt + 0.05 s), dt = time since that blend
+      - [ be32, 0x00000000, 0x78E70020 ] # clrldi r7,r7,32 (original instruction)
+      - [ be32, 0x00000000, 0x80DF000C ] # lwz r6,0xc(r31) (owner entity rep)
+      - [ be32, 0x00000000, 0xC0460060 ] # lfs f2,0x60(r6) (render time of this frame)
+      - [ be32, 0x00000000, 0x3D0008DF ] # lis r8,0x8df (alloc 0x08df0000)
+      - [ be32, 0x00000000, 0x57E9FCB8 ] # rlwinm r9,r31,31,18,28 (rep bits 4-14, times 8)
+      - [ be32, 0x00000000, 0x7D294214 ] # add r9,r9,r8
+      - [ be32, 0x00000000, 0x81490000 ] # lwz r10,0(r9) (rep of the slot)
+      - [ be32, 0x00000000, 0xC0890004 ] # lfs f4,4(r9) (render time of its last blend)
+      - [ be32, 0x00000000, 0x93E90000 ] # stw r31,0(r9)
+      - [ be32, 0x00000000, 0xD0490004 ] # stfs f2,4(r9)
+      - [ be32, 0x00000000, 0x7C0AF800 ] # cmpw r10,r31
+      - [ be32, 0x00000000, 0x4082002C ] # bne (new rep or slot taken by another rep: original blend)
+      - [ be32, 0x00000000, 0xFC022000 ] # fcmpu cr0,f2,f4
+      - [ be32, 0x00000000, 0x40810024 ] # ble (same frame or render time went back: original blend)
+      - [ be32, 0x00000000, 0xECC22028 ] # fsubs f6,f2,f4 (dt since the last blend of this rep)
+      - [ be32, 0x00000000, 0x3D60000A ] # lis r11,0xa
+      - [ be32, 0x00000000, 0xC0EB8570 ] # lfs f7,-0x7a90(r11) (tau 0.05 s, read-only constant 0x98570 of the executable)
+      - [ be32, 0x00000000, 0xED06382A ] # fadds f8,f6,f7
+      - [ be32, 0x00000000, 0xEC264024 ] # fdivs f1,f6,f8 (k = dt / (dt + tau): 0.25 at 60 FPS, towards 1 on long frames)
+      - [ be32, 0x00000000, 0x7D9FFA14 ] # add r12,r31,r31
+      - [ be32, 0x00000000, 0x398C0120 ] # addi r12,r12,0x120 (sum of the two rep entry addresses)
+      - [ be32, 0x00000000, 0x7C876050 ] # subf r4,r7,r12 (A = the other rep entry: the last pose drawn for this rep)
 
 PPU-6a6b3ca124e4b5554f341669010a370a4a5c33db:
   "Debug Menu":
