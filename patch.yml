@@ -40450,11 +40450,13 @@ PPU-f67f3e99077ba256728ffa16800c75e006661158: # 1.00 game version
     Games:
       "Ratchet & Clank Future: Tools of Destruction (1.0 Original)":
         BCUS98127: [ 01.00 ]
-    Author: "Aphelion, FlexBy"
-    Notes:
+    Author: "Alexis"
     Patch Version: 1.0
+    Notes:
     Patch:
-      - [ be32, 0x00247094, 0x9fc30004 ]
+      - [ be32, 0x00247094, 0xC3C30008 ] # lfs f30, 8(r3)  -> load max health
+      - [ be32, 0x00247098, 0xD3C30004 ] # stfs f30, 4(r3) -> current health = max
+      - [ be32, 0x002470A4, 0x60000000 ] # nop (skip the old health-changed check)
   "Infinite Bolts":
     Games:
       "Ratchet & Clank Future: Tools of Destruction (1.0 Original)":
@@ -40491,6 +40493,32 @@ PPU-f67f3e99077ba256728ffa16800c75e006661158: # 1.00 game version
     Patch Version: 1.0
     Patch:
       - [ bef32, 0x008aa550, 0.001 ] # Max FPS
+  "1280x704 Resolution":
+    Games:
+      "Ratchet & Clank Future: Tools of Destruction (1.0 Original)":
+        BCUS98127: [ 01.00 ]
+    Author: "Margen67, Alexis"
+    Notes: *rftod_resolution_notes
+    Patch Version: 1.0
+    Patch:
+      - [ be16, 0x00501E22, 1280 ]
+  "Skip Any Cutscene":
+    Games:
+      "Ratchet & Clank Future: Tools of Destruction (1.0 Original)":
+        BCUS98127: [ 01.00 ]
+    Author: "Pappapatu, Alexis"
+    Notes: "Press START during any cutscene to skip them to the end. Skips also menu cutscene to end when START is pressed. AI tool assisted"
+    Patch Version: 1.0
+    Patch:
+      - [ be32, 0x00391298, 0x4821B394 ] # b 0x005AC62C           // branch to custom code
+      - [ be32, 0x005AC62C, 0x7C7E1B78 ] # mr r30,r3             // preserve original movie status
+      - [ be32, 0x005AC630, 0x3D601067 ] # lis r11,0x1067        // load high bits of controller address
+      - [ be32, 0x005AC634, 0x816B58F0 ] # lwz r11,0x58F0(r11)   // load current controller input
+      - [ be32, 0x005AC638, 0x716B0200 ] # andi. r11,r11,0x0200  // isolate start button bit
+      - [ be32, 0x005AC63C, 0x2C0B0200 ] # cmpwi r11,0x0200      // check if start button is pressed
+      - [ be32, 0x005AC640, 0x40820008 ] # bne 0x005AC648        // branch if start is not pressed
+      - [ be32, 0x005AC644, 0x3BC00000 ] # li r30,0x0            // set movie playback status to finished
+      - [ be32, 0x005AC648, 0x4BDE4C54 ] # b 0x0039129C          // return to original code
 
 PPU-c14042df6304d3e420a9917e6f8e5fc05cc38b4c: # 2.00 game version
   "Infinite Ammo":
@@ -40603,6 +40631,23 @@ PPU-c4e26433d1eed9166eb0c67b6f66b2268f3704e2:
     Patch Version: 1.0
     Patch:
       - [ bef32, 0x008aa558, 0.001 ]
+  "Skip any cutscene":
+    Games:
+      "Ratchet & Clank Future: Tools of Destruction":
+        BCES00052: [ All ]
+    Author: "Pappapatu"
+    Notes: "Press START during any cutscene to skip them to the end. Skips also menu cutscene to end when START is pressed. AI tool assisted"
+    Patch Version: 1.0
+    Patch:
+      - [ be32, 0x003912B8, 0x4821B374 ] # b 0x005AC62C           // branch to custom code
+      - [ be32, 0x005AC62C, 0x7C7E1B78 ] # mr r30,r3             // preserve original movie status
+      - [ be32, 0x005AC630, 0x3D601067 ] # lis r11,0x1067        // load high bits of controller address
+      - [ be32, 0x005AC634, 0x816B58F0 ] # lwz r11,0x58F0(r11)   // load current controller input
+      - [ be32, 0x005AC638, 0x716B0200 ] # andi. r11,r11,0x0200  // isolate start button bit
+      - [ be32, 0x005AC63C, 0x2C0B0200 ] # cmpwi r11,0x0200      // check if start button is pressed
+      - [ be32, 0x005AC640, 0x40820008 ] # bne 0x005AC648        // branch if start is not pressed
+      - [ be32, 0x005AC644, 0x3BC00000 ] # li r30,0x0            // set movie playback status to finished
+      - [ be32, 0x005AC648, 0x4BDE4C74 ] # b 0x003912BC          // return to original code 
 
 PPU-ec77eaf73a4f55d1c4ece532c3be6db0011e49ca:
   "Infinite Ammo":
