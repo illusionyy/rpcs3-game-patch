@@ -59326,7 +59326,7 @@ PPU-3a4e272eff128f7fa40bf722961a0c6de81bfc5a:
           "15 Hz": 15
           "30 Hz": 30
           "60 Hz": 60
-    Patch Version: 1.0
+    Patch Version: 1.1
     Patch:
       # ==== Shared state ====
       - [ alloc, 0x08DF0000, 0x10000 ] # drawn pose smoothing state: 2048 slots of 8 bytes (rep, render time of its last blend); logic rate state V at +0x7f00 (update decision)
@@ -59462,6 +59462,9 @@ PPU-3a4e272eff128f7fa40bf722961a0c6de81bfc5a:
       - [ be32, 0x00180d48, 0x60000000 ] # nop (was fmuls f1,f3,f1: * logic step)
       - [ be32, 0x00242034, 0x3F2AAAAB ] # humanoid mover: animation sampled 10 logic updates ahead (10.0 * step at 0x2421d8) -> 0.6667 s (original 10.0)
       - [ be32, 0x002421d8, 0x60000000 ] # nop (was fmuls f1,f2,f1: * logic step)
+      - [ be32, 0x00176b4c, 0x3C60001C ] # lis r3,0x1c (was fnmsubs f7,f4,f1,f6: second of the three Newton steps of 1 / logic step in f4; one step after fres is already about 24 bits and the third one below still runs)
+      - [ be32, 0x00176b54, 0xC0E32498 ] # lfs f7,0x2498(r3) (was fmuls f4,f4,f7; 1/15 constant in the executable)
+      - [ be32, 0x00176b5c, 0xECE70132 ] # fmuls f7,f7,f4 (was lfs f7,0x14(r30), the threshold 1.0) (use target aim 0x176920: the soldier counts as aimed at the revive / use target when the yaw and pitch turn still needed, divided by step * max turn speed, are both <= the threshold, a window of one logic update of turning: 4 times narrower at 60 Hz and the use can wait seconds for the stick) -> (1/15) / logic step, the window of 15 Hz
       # ==== Smoothing with the time constants of 15 Hz ====
       - [ calloc, 0x00184ff4, 13 ] # fmadds f31,f1,f28,f31 (humanoid walk state: smoothed move speed += (target - speed) * k, once per logic update) -> factor 1 - (1 - k)^(n/4), the same smoothing time in seconds as at 15 Hz
       - [ be32, 0x00000000, 0xC05C0018 ] # lfs f2,0x18(r28) (1.0 in the constant pool of the function)
@@ -60201,7 +60204,7 @@ PPU-29b55f3bbfb65263856ba7df058aea6d21a7199f:
           "15 Hz": 15
           "30 Hz": 30
           "60 Hz": 60
-    Patch Version: 1.0
+    Patch Version: 1.1
     Patch:
       # ==== Shared state ====
       - [ alloc, 0x08DF0000, 0x10000 ] # drawn pose smoothing state: 2048 slots of 8 bytes (rep, render time of its last blend); logic rate state V at +0x7f00 (update decision)
@@ -60337,6 +60340,9 @@ PPU-29b55f3bbfb65263856ba7df058aea6d21a7199f:
       - [ be32, 0x0017b4c8, 0x60000000 ] # nop (was fmuls f1,f3,f1: * logic step)
       - [ be32, 0x00239f0c, 0x3F2AAAAB ] # humanoid mover: animation sampled 10 logic updates ahead (10.0 * step at 0x23a0b0) -> 0.6667 s (original 10.0)
       - [ be32, 0x0023a0b0, 0x60000000 ] # nop (was fmuls f1,f2,f1: * logic step)
+      - [ be32, 0x001712d4, 0x3C60001C ] # lis r3,0x1c (was fnmsubs f7,f4,f1,f6: second of the three Newton steps of 1 / logic step in f4; one step after fres is already about 24 bits and the third one below still runs)
+      - [ be32, 0x001712dc, 0xC0E3B8E8 ] # lfs f7,-0x4718(r3) (was fmuls f4,f4,f7; 1/15 constant in the executable)
+      - [ be32, 0x001712e4, 0xECE70132 ] # fmuls f7,f7,f4 (was lfs f7,0x14(r30), the threshold 1.0) (use target aim 0x1710a8: the soldier counts as aimed at the revive / use target when the yaw and pitch turn still needed, divided by step * max turn speed, are both <= the threshold, a window of one logic update of turning: 4 times narrower at 60 Hz and the use can wait seconds for the stick) -> (1/15) / logic step, the window of 15 Hz
       # ==== Smoothing with the time constants of 15 Hz ====
       - [ calloc, 0x0017f774, 13 ] # fmadds f31,f1,f28,f31 (humanoid walk state: smoothed move speed += (target - speed) * k, once per logic update) -> factor 1 - (1 - k)^(n/4), the same smoothing time in seconds as at 15 Hz
       - [ be32, 0x00000000, 0xC05C0018 ] # lfs f2,0x18(r28) (1.0 in the constant pool of the function)
@@ -60577,6 +60583,7 @@ PPU-4836b8e74c47919f50b030ee6b47d96bc7305387:
     Patch Version: 1.0
     Patch:
       - [ be32, 0x0087e784, 0x48000158 ] # beq 0x87e8dc -> b 0x87e8dc (DelayCurve stick filter skipped, the stick value is used as is)
+  "Disable Sprint Look Slowdown":
     Games: *kz3_disc114title
     Author: "digant73"
     Notes: "The view turns at the same speed while sprinting as when standing or walking."
@@ -66198,7 +66205,7 @@ PPU-6e4f122b76c248c3944b04a71ef1a2288a174eab:
 
 Anchors:
   R3_FPS_Notes: &R3_FPS_Notes
-    "Maximum framerate with the patch is proportionate to Vblank frequency. Some in-game actions, namely ladder climbing, may require several attempts to register a proper interaction. New version of the patch does not exhibit input detection issues."
+    "Unlocks the frame rate up to the Vblank Frequency set in RPCS3 (e.g. 120 Hz for 120 FPS), in game and in menus. Known issue: above 30 FPS the Bullseye bullet trails are not visible."
 
   r3_store_notes: &r3_store_notes
     "All the items of the store menu are unlocked without spending points: cheats, skins, art, titles and videos. The save data is not changed."
@@ -76137,6 +76144,17 @@ PPU-90b8a54ae1e6c47727ce80b310d531a5a1386e1d:
       - [ be32, 0x008926b4, 0x60000000 ]
       - [ be32, 0x00892714, 0x60000000 ]
       - [ be32, 0x00892718, 0x60000000 ]
+
+PPU-709ef92be9f3db788aa7b886d550d2fc5ac333b1:
+  "Disable Motion Blur":
+    Games:
+      "Robert Ludlum's The Bourne Conspiracy":
+        BLUS30137: [ 01.00 ]
+    Author: "Alexis"
+    Notes: "Disables motion blur. Assisted with AI tools."
+    Patch Version: 1.0
+    Patch:
+      - [ be32, 0x008762c8, 0x60000000 ] # UMotionBlurEffect::IsShown -> always false
 
 PPU-265488cd490663be9177f84aec67fa099d93268e:
   "Unlock FPS":
