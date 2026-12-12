@@ -12812,18 +12812,6 @@ PPU-534e146dfb4206ec2ae9272e00ff73c7739451f8:
       - [ be32, 0x00139a60, 0x4e800020 ] # blr
 
 PPU-f0ddbfedfe194944327104e36eb8097b13394baa:
-  "Disable MLAA":
-    Games:
-      "Need for Speed Rivals":
-        BLES01894: [ 01.03 ]
-        BLUS31201: [ 01.03 ]
-        NPUB31252: [ 01.03 ]
-        NPEB01412: [ 01.03 ]
-    Author: "digant73"
-    Notes: "Improves performance and allows resolution scaling to work."
-    Patch Version: 1.0
-    Patch:
-      - [ be32, 0x004c8a3c, 0x38600000 ]
   "60 FPS":
     Games:
       "Need for Speed Rivals":
@@ -12832,18 +12820,33 @@ PPU-f0ddbfedfe194944327104e36eb8097b13394baa:
         NPUB31252: [ 01.03 ]
         NPEB01412: [ 01.03 ]
     Author: "digant73"
-    Notes: "Set Vblank Freqency to 120 Hz. Some game elements will be half or double speed. Gameplay will slow down below 60 FPS."
+    Notes: "Sets the game speed to 60 FPS. Set Vblank Frequency to 120 Hz, otherwise the game stays at 30 FPS with slow controls.\n- MaxSimFps 60, simulation timers at 60 Hz\n- Simulation timer and frame limiter step constants at 60 Hz"
     Patch Version: 1.2
     Patch:
+      # ==== Simulation at 60 Hz ====
       - [ be16, 0x01278ea6, 0x4270 ] # lis r4,0x41f0 -> lis r4,0x4270 (GameTimeSettings ctor: MaxSimFps 30.0 -> 60.0)
       - [ be32, 0x00308640, 0x3bc0003c ] # ori r30,r5,0 -> li r30,60 (sim timer ctor: rate 60 Hz instead of ForceSimRate)
+      # ==== Frame limiter at 60 FPS ====
       - [ be64, 0x01861f78, 0x3f91111111111111 ] # limiter constants: 1/30 -> 1/60
       - [ be64, 0x01861f80, 0x404e000000000000 ] # limiter constants: 30.0 -> 60.0
       - [ be64, 0x01861f88, 0x3f91111111111111 ] # limiter constants: 1/30 -> 1/60
+      # ==== Simulation timer constants at 60 Hz ====
       - [ be64, 0x003084c0, 0x404e000000000000 ] # timer reset constants: 30.0 -> 60.0
       - [ be64, 0x003084c8, 0x3f91111111111111 ] # timer reset constants: 1/30 -> 1/60
       - [ be64, 0x00308600, 0x404e000000000000 ] # timer ctor constants: 30.0 -> 60.0
       - [ be64, 0x00308608, 0x3f91111111111111 ] # timer ctor constants: 1/30 -> 1/60
+  "Disable MLAA":
+    Games:
+      "Need for Speed Rivals":
+        BLES01894: [ 01.03 ]
+        BLUS31201: [ 01.03 ]
+        NPUB31252: [ 01.03 ]
+        NPEB01412: [ 01.03 ]
+    Author: "digant73"
+    Notes: "Improves performance and allows resolution scaling to work.\nDisables the SPU post anti-aliasing (Edge MLAA).\n- Sharper image without the MLAA blur\n- No MLAA SPU jobs at the end of the frame"
+    Patch Version: 1.0
+    Patch:
+      - [ be32, 0x004c8a3c, 0x38600000 ]
 
 Anchors:
   hp_60fps_notes: &hp_60fps_notes
@@ -58680,6 +58683,7 @@ PPU-3a4e272eff128f7fa40bf722961a0c6de81bfc5a:
     Notes: "When aiming down the sights (and when leaving them) the view zooms in 0.13 seconds with a smooth start and end, instead of following the weapon raise animation. The weapon animation still plays."
     Patch Version: 1.0
     Patch:
+      # ==== Zoom in 0.13 s with a smooth start and end ====
       - [ alloc, 0x08D30000, 0x10000 ] # zero filled memory for the zoom progress at +0x200 (address % 3 == 0: writable)
       - [ calloc, 0x0017cae0, 44 ] # bl 0x639c30 (zoom animation value) -> smoothstep(x), x moved toward 1 in 0.13 s while the weapon zoom level is not 0 and toward 0 otherwise
       - [ be32, 0x00000000, 0x3CA008D3 ] # lis r5,0x8d3 (patch memory, written only by this code)
@@ -58726,6 +58730,7 @@ PPU-3a4e272eff128f7fa40bf722961a0c6de81bfc5a:
       - [ be32, 0x00000000, 0xECC530BC ] # fnmsubs f6,f5,f2,f6 (3 - 2x)
       - [ be32, 0x00000000, 0xECE200B2 ] # fmuls f7,f2,f2 (x * x)
       - [ be32, 0x00000000, 0xEC2701B2 ] # fmuls f1,f7,f6 (zoom animation value = smoothstep(x); the game inverts it when the current camera is the wider one)
+      # ==== No zoom animation when not aiming ====
       - [ calloc, 0x0017cb7c, 9 ] # no zoom animation: x = 0 when not aiming
       - [ be32, 0x00000000, 0x2C1D0000 ] # cmpwi r29,0 (player weapon)
       - [ be32, 0x00000000, 0x41820010 ] # beq reset
@@ -58742,6 +58747,7 @@ PPU-3a4e272eff128f7fa40bf722961a0c6de81bfc5a:
     Notes: "Aim assist with the Killzone 3 values: wider softlock and aim cones (30 degrees), Killzone 3 distance curves, slower softlock build-up, softlock reduced while the view is turning (Killzone 3 SoftlockLookSpeedCurve), no aim assist on a still target unless the view is turning (Killzone 3 MinimalLookSpeedForAimAssist), Killzone 3 zoom assist strength. The zoom assist target cone stays the Killzone 2 one. Has no effect together with Disable Aim Assist."
     Patch Version: 1.0
     Patch:
+      # ==== Patch data, aim assist cone and look magnitude ====
       - [ alloc, 0x08D90000, 0x10000 ] # patch data: flag, constants, Killzone 3 curve objects (built by the code)
       - [ calloc, 0x002f0224, 181 ] # player look check, builds the data once, aim assist cone, look magnitude
       - [ be32, 0x00000000, 0x811C0008 ] # lwz r8,8(r28) (original: JIMR)
@@ -58927,6 +58933,7 @@ PPU-3a4e272eff128f7fa40bf722961a0c6de81bfc5a:
       - [ be32, 0x00000000, 0x00000000 ] # end of data
       - [ be32, 0x002f0228, 0x60000000 ] # nop (lfs f1 AimConeAngle, done in the first cave)
       - [ be32, 0x002f022c, 0x60000000 ] # nop (lfs f2 AimConeAngleOffset, done in the first cave)
+      # ==== Softlock ====
       - [ calloc, 0x002f0250, 8 ] # softlock cone
       - [ be32, 0x00000000, 0xC026000C ] # original lfs f1
       - [ be32, 0x00000000, 0xC0460010 ] # original lfs f2 (the next instruction is a nop)
@@ -58972,6 +58979,7 @@ PPU-3a4e272eff128f7fa40bf722961a0c6de81bfc5a:
       - [ be32, 0x00000000, 0xFC4308AE ] # fsel f2,f3,f2,f1 (max, as Killzone 3 0x87f554)
       - [ be32, 0x00000000, 0xD04100CC ] # stfs f2,0xcc(r1)
       - [ be32, 0x00000000, 0xC05D0000 ] # lfs f2,0(r29) (original)
+      # ==== Aim assist curves and minimal look speed ====
       - [ calloc, 0x002ef844, 7 ] # AimAssistDistanceCurve and AimAssistSpeedCurve
       - [ be32, 0x00000000, 0x83BD0020 ] # lwz r29,0x20(r29) (original: AimAssistSpeedCurve; r28 = AimAssistDistanceCurve)
       - [ be32, 0x00000000, 0x3D8008D9 ] # lis r12,0x8d9 (patch data)
@@ -58994,6 +59002,7 @@ PPU-3a4e272eff128f7fa40bf722961a0c6de81bfc5a:
       - [ be32, 0x00000000, 0xFC021800 ] # fcmpu cr0,f2,f3
       - [ be32, 0x00000000, 0x40800008 ] # bge end
       - [ be32, 0x00000000, 0xFC210828 ] # fsub f1,f1,f1 (0)
+      # ==== Zoom assist ====
       - [ calloc, 0x001742b8, 6 ] # ZoomAssist AssistCurve
       - [ be32, 0x00000000, 0x80B90040 ] # lwz r5,0x40(r25) (original: ZoomAssist AssistCurve)
       - [ be32, 0x00000000, 0x3D8008D9 ] # lis r12,0x8d9
@@ -59001,6 +59010,7 @@ PPU-3a4e272eff128f7fa40bf722961a0c6de81bfc5a:
       - [ be32, 0x00000000, 0x2C0B0000 ] # cmpwi r11,0
       - [ be32, 0x00000000, 0x41820008 ] # beq end
       - [ be32, 0x00000000, 0x38AC0900 ] # addi r5,r12,0x900 (Killzone 3 ZoomAssist AssistCurve)
+      # ==== Target search range ====
       - [ calloc, 0x002eff1c, 6 ] # aim assist target search range
       - [ be32, 0x00000000, 0x8339001C ] # lwz r25,0x1c(r25) (original: AimAssistDistanceCurve, range of the aim assist target search)
       - [ be32, 0x00000000, 0x3D8008D9 ] # lis r12,0x8d9 (patch data)
@@ -59033,6 +59043,7 @@ PPU-3a4e272eff128f7fa40bf722961a0c6de81bfc5a:
     Notes: "The view rotation starts and speeds up like in Killzone 3: a fast start that eases in, instead of a linear ramp. In cover it uses the Killzone 3 cover ramp. Has no effect together with Disable Look Acceleration."
     Patch Version: 1.1
     Patch:
+      # ==== Killzone 3 look acceleration curves ====
       - [ alloc, 0x08D00000, 0x10000 ] # zero filled memory for the two curve objects and the cover flag (address % 3 == 0: writable)
       - [ calloc, 0x002eef28, 93 ] # lwz r27,0x18(r27) -> r27 = Killzone 3 player or cover delay curve object, built by this code on first use
       - [ be32, 0x00000000, 0x3F6008D0 ] # lis r27,0x8d0 (curve object with the Killzone 3 player delay curve, used instead of the resource DelayCurve)
@@ -59128,6 +59139,7 @@ PPU-3a4e272eff128f7fa40bf722961a0c6de81bfc5a:
       - [ be32, 0x00000000, 0x00100001 ] # data at +0x10: 1 words
       - [ be32, 0x00000000, 0x00000004 ]
       - [ be32, 0x00000000, 0x00000000 ] # end of data
+      # ==== Cover flag ====
       - [ calloc, 0x00173f84, 15 ] # ori r26,r3,0 in the player look update -> cover flag = JoystickSettings override is LnP_JoystickSettings
       - [ be32, 0x00000000, 0x607A0000 ] # ori r26,r3,0 (original: JoystickSettings override from the soldier vfunc 0x230, 0 = none)
       - [ be32, 0x00000000, 0x39800000 ] # li r12,0
@@ -59562,6 +59574,7 @@ PPU-29b55f3bbfb65263856ba7df058aea6d21a7199f:
     Notes: "When aiming down the sights (and when leaving them) the view zooms in 0.13 seconds with a smooth start and end, instead of following the weapon raise animation. The weapon animation still plays."
     Patch Version: 1.0
     Patch:
+      # ==== Zoom in 0.13 s with a smooth start and end ====
       - [ alloc, 0x08D30000, 0x10000 ] # zero filled memory for the zoom progress at +0x200 (address % 3 == 0: writable)
       - [ calloc, 0x00177260, 44 ] # bl 0x62c980 (zoom animation value) -> smoothstep(x), x moved toward 1 in 0.13 s while the weapon zoom level is not 0 and toward 0 otherwise
       - [ be32, 0x00000000, 0x3CA008D3 ] # lis r5,0x8d3 (patch memory, written only by this code)
@@ -59608,6 +59621,7 @@ PPU-29b55f3bbfb65263856ba7df058aea6d21a7199f:
       - [ be32, 0x00000000, 0xECC530BC ] # fnmsubs f6,f5,f2,f6 (3 - 2x)
       - [ be32, 0x00000000, 0xECE200B2 ] # fmuls f7,f2,f2 (x * x)
       - [ be32, 0x00000000, 0xEC2701B2 ] # fmuls f1,f7,f6 (zoom animation value = smoothstep(x); the game inverts it when the current camera is the wider one)
+      # ==== No zoom animation when not aiming ====
       - [ calloc, 0x001772fc, 9 ] # no zoom animation: x = 0 when not aiming
       - [ be32, 0x00000000, 0x2C1D0000 ] # cmpwi r29,0 (player weapon)
       - [ be32, 0x00000000, 0x41820010 ] # beq reset
@@ -59624,6 +59638,7 @@ PPU-29b55f3bbfb65263856ba7df058aea6d21a7199f:
     Notes: "Aim assist with the Killzone 3 values: wider softlock and aim cones (30 degrees), Killzone 3 distance curves, slower softlock build-up, softlock reduced while the view is turning (Killzone 3 SoftlockLookSpeedCurve), no aim assist on a still target unless the view is turning (Killzone 3 MinimalLookSpeedForAimAssist), Killzone 3 zoom assist strength. The zoom assist target cone stays the Killzone 2 one. Has no effect together with Disable Aim Assist."
     Patch Version: 1.0
     Patch:
+      # ==== Patch data, aim assist cone and look magnitude ====
       - [ alloc, 0x08D90000, 0x10000 ] # patch data: flag, constants, Killzone 3 curve objects (built by the code)
       - [ calloc, 0x002e4ffc, 181 ] # player look check, builds the data once, aim assist cone, look magnitude
       - [ be32, 0x00000000, 0x811C0008 ] # lwz r8,8(r28) (original: JIMR)
@@ -59809,6 +59824,7 @@ PPU-29b55f3bbfb65263856ba7df058aea6d21a7199f:
       - [ be32, 0x00000000, 0x00000000 ] # end of data
       - [ be32, 0x002e5000, 0x60000000 ] # nop (lfs f1 AimConeAngle, done in the first cave)
       - [ be32, 0x002e5004, 0x60000000 ] # nop (lfs f2 AimConeAngleOffset, done in the first cave)
+      # ==== Softlock ====
       - [ calloc, 0x002e5028, 8 ] # softlock cone
       - [ be32, 0x00000000, 0xC026000C ] # original lfs f1
       - [ be32, 0x00000000, 0xC0460010 ] # original lfs f2 (the next instruction is a nop)
@@ -59854,6 +59870,7 @@ PPU-29b55f3bbfb65263856ba7df058aea6d21a7199f:
       - [ be32, 0x00000000, 0xFC4308AE ] # fsel f2,f3,f2,f1 (max, as Killzone 3 0x87f554)
       - [ be32, 0x00000000, 0xD04100CC ] # stfs f2,0xcc(r1)
       - [ be32, 0x00000000, 0xC05D0000 ] # lfs f2,0(r29) (original)
+      # ==== Aim assist curves and minimal look speed ====
       - [ calloc, 0x002e461c, 7 ] # AimAssistDistanceCurve and AimAssistSpeedCurve
       - [ be32, 0x00000000, 0x83BD0020 ] # lwz r29,0x20(r29) (original: AimAssistSpeedCurve; r28 = AimAssistDistanceCurve)
       - [ be32, 0x00000000, 0x3D8008D9 ] # lis r12,0x8d9 (patch data)
@@ -59876,6 +59893,7 @@ PPU-29b55f3bbfb65263856ba7df058aea6d21a7199f:
       - [ be32, 0x00000000, 0xFC021800 ] # fcmpu cr0,f2,f3
       - [ be32, 0x00000000, 0x40800008 ] # bge end
       - [ be32, 0x00000000, 0xFC210828 ] # fsub f1,f1,f1 (0)
+      # ==== Zoom assist ====
       - [ calloc, 0x0016ea18, 6 ] # ZoomAssist AssistCurve
       - [ be32, 0x00000000, 0x80B90040 ] # lwz r5,0x40(r25) (original: ZoomAssist AssistCurve)
       - [ be32, 0x00000000, 0x3D8008D9 ] # lis r12,0x8d9
@@ -59883,6 +59901,7 @@ PPU-29b55f3bbfb65263856ba7df058aea6d21a7199f:
       - [ be32, 0x00000000, 0x2C0B0000 ] # cmpwi r11,0
       - [ be32, 0x00000000, 0x41820008 ] # beq end
       - [ be32, 0x00000000, 0x38AC0900 ] # addi r5,r12,0x900 (Killzone 3 ZoomAssist AssistCurve)
+      # ==== Target search range ====
       - [ calloc, 0x002e4cf4, 6 ] # aim assist target search range
       - [ be32, 0x00000000, 0x8339001C ] # lwz r25,0x1c(r25) (original: AimAssistDistanceCurve, range of the aim assist target search)
       - [ be32, 0x00000000, 0x3D8008D9 ] # lis r12,0x8d9 (patch data)
@@ -59915,6 +59934,7 @@ PPU-29b55f3bbfb65263856ba7df058aea6d21a7199f:
     Notes: "The view rotation starts and speeds up like in Killzone 3: a fast start that eases in, instead of a linear ramp. In cover it uses the Killzone 3 cover ramp. Has no effect together with Disable Look Acceleration."
     Patch Version: 1.1
     Patch:
+      # ==== Killzone 3 look acceleration curves ====
       - [ alloc, 0x08D00000, 0x10000 ] # zero filled memory for the two curve objects and the cover flag (address % 3 == 0: writable)
       - [ calloc, 0x002e3d00, 93 ] # lwz r27,0x18(r27) -> r27 = Killzone 3 player or cover delay curve object, built by this code on first use
       - [ be32, 0x00000000, 0x3F6008D0 ] # lis r27,0x8d0 (curve object with the Killzone 3 player delay curve, used instead of the resource DelayCurve)
@@ -60010,6 +60030,7 @@ PPU-29b55f3bbfb65263856ba7df058aea6d21a7199f:
       - [ be32, 0x00000000, 0x00100001 ] # data at +0x10: 1 words
       - [ be32, 0x00000000, 0x00000004 ]
       - [ be32, 0x00000000, 0x00000000 ] # end of data
+      # ==== Cover flag ====
       - [ calloc, 0x0016e724, 15 ] # ori r26,r3,0 in the player look update -> cover flag = JoystickSettings override is LnP_JoystickSettings
       - [ be32, 0x00000000, 0x607A0000 ] # ori r26,r3,0 (original: JoystickSettings override from the soldier vfunc 0x230, 0 = none)
       - [ be32, 0x00000000, 0x39800000 ] # li r12,0
@@ -63333,6 +63354,16 @@ PPU-d4452078fad5d1d71a6ccb30d8349259749f38e7:
     Patch Version: 1.1
     Patch:
       - [ load, *UT3_FPS ]
+  "UT3 PS3 online auth gate bypass":
+    Games:
+      "Unreal Tournament 3":
+        BLES00200: [ All ]
+    Author: "UT3MOD.COM"
+    Notes: "Lets the game sign in to the UT3 community server through RPCN. Without it the game refuses RPCN's sign-in ticket, which is longer than a PSN ticket, and stays offline. Needs the server's DNS: see Netplay IP/Host Switches/DNS above. Assisted with AI tools."
+    Patch Version: 1.1
+    Patch:
+      - [ be32, 0x010c626c, 0x60000000 ] # skip the 248-byte ticket length check
+      - [ be32, 0x010c642c, 0x38e00100 ] # send 256 ticket bytes instead of 248
 
 PPU-a14d9bfcebd7226221bc81c9885dab16d688ae5c:
   "Unlock FPS":
@@ -66205,7 +66236,7 @@ PPU-6e4f122b76c248c3944b04a71ef1a2288a174eab:
 
 Anchors:
   R3_FPS_Notes: &R3_FPS_Notes
-    "Unlocks the frame rate up to the Vblank Frequency set in RPCS3 (e.g. 120 Hz for 120 FPS), in game and in menus. Known issue: above 30 FPS the Bullseye bullet trails are not visible."
+    "Unlocks the frame rate up to the Vblank Frequency set in RPCS3 (e.g. 120 Hz for 120 FPS), in game and in menus.\nKnown issue: above 30 FPS the Bullseye bullet trails are not visible."
 
   r3_store_notes: &r3_store_notes
     "All the items of the store menu are unlocked without spending points: cheats, skins, art, titles and videos. The save data is not changed."
@@ -66228,152 +66259,254 @@ Anchors:
     - [ be32, 0x001873c4, 0xec221028 ] # fmuls f1,f1,f2 -> fsubs f1,f2,f2 (target selection: aim assist strength on the current target stored as 0, no turn/tilt speed pull toward the target rate)
 
   R3_FPS_v100: &R3_FPS_v100
-    - [ be32, 0x00736c60, 0xec210828 ] # fmuls f1,f1,f31 -> fsubs f1,f1,f1 (frame limiter 0x736bb0: wait time 0, so it never waits)
-    - [ be32, 0x00736cf0, 0xec210828 ] # same, second branch
-    - [ be32, 0x003e3350, 0x3ca03b88 ] # lis r5,0x3d08 -> lis r5,0x3b88 (gameplay clock minimum frame time 1/30 -> 1/240 s)
-    - [ be32, 0x007ee8e8, 0x3f711111 ] # double 1/75 -> 1/240 (clock reset 0x7ee8f0 raises the minimum frame time to this value), high word
-    - [ be32, 0x007ee8ec, 0x11111111 ] # low word
-    - [ be32, 0x007e57fc, 0x38600001 ] # lwz r3,0x6f80(r6) -> li r3,1 (vblank handler: flip released at every vblank instead of every 2)
-    - [ be32, 0x001b11cc, 0xc3e300a4 ] # lfs f31,0xa0(r3) -> lfs f31,0xa4(r3) (hero walk update 0x1b0ec0: the velocity cut-off thresholds use the frame time instead of the time scale 1.0)
-    - [ be32, 0x001b11ec, 0xc043004c ] # lfs f2,0xc(r3) -> lfs f2,0x4c(r3) (moving cut-off reads the new constant at 0x1b0eb4; 0x1b0e74 0.3 is also used elsewhere)
-    - [ be32, 0x001b0eb4, 0x41900000 ] # unused pool word 0.0 -> 18.0 (moving cut-off 0.3 m/s at 1/60 s = 18.0 * frame time)
-    - [ be32, 0x001b0ea8, 0x41400000 ] # 0.2 -> 12.0 (cut-off from rest, read only at 0x1b16d0: 0.2 m/s at 1/60 s = 12.0 * frame time)
-    - [ be32, 0x003764b0, 0x38600340 ] # li r3,0x1a -> li r3,0x340 (reset value of the 4th D-pad hold counter, see below)
-    - [ be32, 0x003761f0, 0x807d0058 ] # lwz r3, 0x58(r29) (UI pad update 0x375ea0, D-pad auto-repeat of the menus: the hold counters count time in 1/960 s units instead of frames)
-    - [ be32, 0x003761f4, 0xc1a28fd4 ] # lfs f13, -0x702c(r2) (TOC 0xf02cdc = 960.0)
-    - [ be32, 0x003761f8, 0xedbf0372 ] # fmuls f13, f31, f13 (f31 = real frame time, clock +0x14)
-    - [ be32, 0x003761fc, 0xfda0681c ] # fctiw f13, f13
-    - [ be32, 0x00376200, 0xd9a10308 ] # stfd f13, 0x308(r1)
-    - [ be32, 0x00376204, 0x8161030c ] # lwz r11, 0x30c(r1) (r11 = frame time in 1/960 s)
-    - [ be32, 0x00376208, 0x80a40008 ] # lwz r5, 8(r4)
-    - [ be32, 0x0037620c, 0x7ca55a14 ] # add r5, r5, r11
-    - [ be32, 0x00376210, 0x546604e7 ] # rlwinm. r6, r3, 0, 0x13, 0x13
-    - [ be32, 0x00376214, 0x40820008 ] # bne 0x37621c
-    - [ be32, 0x00376218, 0x38a00000 ] # li r5, 0
-    - [ be32, 0x0037621c, 0x90a40008 ] # stw r5, 8(r4)
-    - [ be32, 0x00376220, 0x2c0503c0 ] # cmpwi r5, 0x3c0 (960 = 30 frames at 30 FPS: first repeat after 1 s, as before)
-    - [ be32, 0x00376224, 0x41800014 ] # blt 0x376238
-    - [ be32, 0x00376228, 0x80dd0050 ] # lwz r6, 0x50(r29)
-    - [ be32, 0x0037622c, 0x60c61000 ] # ori r6, r6, 0x1000
-    - [ be32, 0x00376230, 0x90dd0050 ] # stw r6, 0x50(r29)
-    - [ be32, 0x00376234, 0x38a00340 ] # li r5, 0x340 (832 = 26 frames at 30 FPS: next repeat every 4/30 s, as before)
-    - [ be32, 0x00376238, 0x90a40008 ] # stw r5, 8(r4)
-    - [ be32, 0x0037623c, 0x80a4000c ] # lwz r5, 0xc(r4)
-    - [ be32, 0x00376240, 0x7ca55a14 ] # add r5, r5, r11
-    - [ be32, 0x00376244, 0x54660463 ] # rlwinm. r6, r3, 0, 0x11, 0x11
-    - [ be32, 0x00376248, 0x40820008 ] # bne 0x376250
-    - [ be32, 0x0037624c, 0x38a00000 ] # li r5, 0
-    - [ be32, 0x00376250, 0x90a4000c ] # stw r5, 0xc(r4)
-    - [ be32, 0x00376254, 0x2c0503c0 ] # cmpwi r5, 0x3c0
-    - [ be32, 0x00376258, 0x41800014 ] # blt 0x37626c
-    - [ be32, 0x0037625c, 0x80dd0050 ] # lwz r6, 0x50(r29)
-    - [ be32, 0x00376260, 0x60c64000 ] # ori r6, r6, 0x4000
-    - [ be32, 0x00376264, 0x90dd0050 ] # stw r6, 0x50(r29)
-    - [ be32, 0x00376268, 0x38a00340 ] # li r5, 0x340
-    - [ be32, 0x0037626c, 0x90a4000c ] # stw r5, 0xc(r4)
-    - [ be32, 0x00376270, 0x80a40010 ] # lwz r5, 0x10(r4)
-    - [ be32, 0x00376274, 0x7ca55a14 ] # add r5, r5, r11
-    - [ be32, 0x00376278, 0x54660421 ] # rlwinm. r6, r3, 0, 0x10, 0x10
-    - [ be32, 0x0037627c, 0x40820008 ] # bne 0x376284
-    - [ be32, 0x00376280, 0x38a00000 ] # li r5, 0
-    - [ be32, 0x00376284, 0x90a40010 ] # stw r5, 0x10(r4)
-    - [ be32, 0x00376288, 0x2c0503c0 ] # cmpwi r5, 0x3c0
-    - [ be32, 0x0037628c, 0x41800014 ] # blt 0x3762a0
-    - [ be32, 0x00376290, 0x80dd0050 ] # lwz r6, 0x50(r29)
-    - [ be32, 0x00376294, 0x60c68000 ] # ori r6, r6, 0x8000
-    - [ be32, 0x00376298, 0x90dd0050 ] # stw r6, 0x50(r29)
-    - [ be32, 0x0037629c, 0x38a00340 ] # li r5, 0x340
-    - [ be32, 0x003762a0, 0x90a40010 ] # stw r5, 0x10(r4)
-    - [ be32, 0x003762a4, 0x80a40014 ] # lwz r5, 0x14(r4)
-    - [ be32, 0x003762a8, 0x7ca55a14 ] # add r5, r5, r11
-    - [ be32, 0x003762ac, 0x546604a5 ] # rlwinm. r6, r3, 0, 0x12, 0x12
-    - [ be32, 0x003762b0, 0x40820008 ] # bne 0x3762b8
-    - [ be32, 0x003762b4, 0x38a00000 ] # li r5, 0
-    - [ be32, 0x003762b8, 0x90a40014 ] # stw r5, 0x14(r4)
-    - [ be32, 0x003762bc, 0x2c8503c0 ] # cmpwi cr1, r5, 0x3c0 (cr1 is tested at 0x3762e4, handler 0x3764ac)
-    - [ be32, 0x003762c0, 0x60000000 ] # nop
-    - [ be32, 0x003762c4, 0x60000000 ] # nop
-    - [ be32, 0x003762c8, 0x60000000 ] # nop
-    - [ be32, 0x003762cc, 0x60000000 ] # nop
-    - [ be32, 0x003762d0, 0x60000000 ] # nop
-    - [ be32, 0x003762d4, 0x60000000 ] # nop
-    - [ be32, 0x003762d8, 0x60000000 ] # nop
-    - [ be32, 0x003762dc, 0x60000000 ] # nop
-    - [ be32, 0x003762e0, 0x60000000 ] # nop
+      # ==== Frame rate: no frame limiter, flip at every vblank ====
+      - [ be32, 0x00736c60, 0xec210828 ] # fmuls f1,f1,f31 -> fsubs f1,f1,f1 (frame limiter 0x736bb0: wait time 0, so it never waits)
+      - [ be32, 0x00736cf0, 0xec210828 ] # same, second branch
+      - [ be32, 0x007e57fc, 0x38600001 ] # lwz r3,0x6f80(r6) -> li r3,1 (vblank handler: flip released at every vblank instead of every 2)
+      # ==== Gameplay clock: minimum frame time 1/240 s ====
+      - [ be32, 0x003e3350, 0x3ca03b88 ] # lis r5,0x3d08 -> lis r5,0x3b88 (gameplay clock minimum frame time 1/30 -> 1/240 s)
+      - [ be32, 0x007ee8e8, 0x3f711111 ] # double 1/75 -> 1/240 (clock reset 0x7ee8f0 raises the minimum frame time to this value), high word
+      - [ be32, 0x007ee8ec, 0x11111111 ] # low word
+      # ==== Hero walk and turn animations at any frame rate ====
+      - [ be32, 0x001b11cc, 0xc3e300a4 ] # lfs f31,0xa0(r3) -> lfs f31,0xa4(r3) (hero walk update 0x1b0ec0: the velocity cut-off thresholds use the frame time instead of the time scale 1.0)
+      - [ be32, 0x001b11ec, 0xc043004c ] # lfs f2,0xc(r3) -> lfs f2,0x4c(r3) (moving cut-off reads the new constant at 0x1b0eb4; 0x1b0e74 0.3 is also used elsewhere)
+      - [ be32, 0x001b0eb4, 0x41900000 ] # unused pool word 0.0 -> 18.0 (moving cut-off 0.3 m/s at 1/60 s = 18.0 * frame time)
+      - [ be32, 0x001b0ea8, 0x41400000 ] # 0.2 -> 12.0 (cut-off from rest, read only at 0x1b16d0: 0.2 m/s at 1/60 s = 12.0 * frame time)
+      # Hero frame displacement and turn 0x1a2288 (feeds the walk and turn animations, hero+0xdf8 speed): the displacement
+      # was dropped below 0.008 m per frame while moving and 0.015 m per frame from rest, the yaw change below 0.015 and
+      # 0.008 rad per frame, so above 30 FPS slow walks and turns on the spot had no animation. Each threshold becomes a
+      # value per second times the frame time (clock 0x12dad68 +0xa4) + 1e-6: walk 0.05 m/s (below the walk velocity
+      # cut-offs above up to 240 FPS, so every walk animates), turn 0.1 and 0.05 rad/s. Code caves in zero padding.
+      - [ bef32, 0x00daac80, 0.05 ] # walk threshold while moving, m/s (original 0.008 m per frame = 0.24 m/s at 30 FPS)
+      - [ bef32, 0x00daac84, 0.05 ] # walk threshold from rest, m/s (original 0.015 m per frame = 0.45 m/s at 30 FPS)
+      - [ bef32, 0x00daac88, 0.1 ] # turn threshold, rad/s (original 0.015 rad per frame = 0.45 rad/s at 30 FPS)
+      - [ bef32, 0x00daac8c, 0.05 ] # second turn threshold, rad/s (original 0.008 rad per frame = 0.24 rad/s at 30 FPS)
+      - [ bef32, 0x00daac90, 1e-06 ] # added to every threshold
+      - [ be32, 0x00daaca0, 0x3c8000db ] # lis r4, 0xdb
+      - [ be32, 0x00daaca4, 0xc004ac80 ] # lfs f0, -0x5380(r4) (walk threshold while moving)
+      - [ be32, 0x00daaca8, 0xc184ac90 ] # lfs f12, -0x5370(r4) (1e-6)
+      - [ be32, 0x00daacac, 0x3c80012e ] # lis r4, 0x12e
+      - [ be32, 0x00daacb0, 0xc1a4ae0c ] # lfs f13, -0x51f4(r4) (frame time)
+      - [ be32, 0x00daacb4, 0xec00637a ] # fmadds f0, f0, f13, f12 (walk threshold while moving * frame time + 1e-6)
+      - [ be32, 0x00daacb8, 0xfc1d0000 ] # fcmpu cr0, f29, f0 (frame displacement length against it)
+      - [ be32, 0x00daacbc, 0x4b3f7658 ] # b 0x1a2314 (back to the blt)
+      - [ be32, 0x00daacd0, 0x3c8000db ] # lis r4, 0xdb
+      - [ be32, 0x00daacd4, 0xc024ac84 ] # lfs f1, -0x537c(r4) (walk threshold from rest)
+      - [ be32, 0x00daacd8, 0xc184ac90 ] # lfs f12, -0x5370(r4) (1e-6)
+      - [ be32, 0x00daacdc, 0x3c80012e ] # lis r4, 0x12e
+      - [ be32, 0x00daace0, 0xc1a4ae0c ] # lfs f13, -0x51f4(r4) (frame time)
+      - [ be32, 0x00daace4, 0xec21637a ] # fmadds f1, f1, f13, f12 (walk threshold from rest * frame time + 1e-6)
+      - [ be32, 0x00daace8, 0xfc1d0800 ] # fcmpu cr0, f29, f1
+      - [ be32, 0x00daacec, 0x4b3f7654 ] # b 0x1a2340 (back to the blt)
+      - [ be32, 0x00daad00, 0x3c8000db ] # lis r4, 0xdb
+      - [ be32, 0x00daad04, 0xc064ac88 ] # lfs f3, -0x5378(r4) (turn threshold)
+      - [ be32, 0x00daad08, 0xc184ac90 ] # lfs f12, -0x5370(r4) (1e-6)
+      - [ be32, 0x00daad0c, 0x3c80012e ] # lis r4, 0x12e
+      - [ be32, 0x00daad10, 0xc1a4ae0c ] # lfs f13, -0x51f4(r4) (frame time)
+      - [ be32, 0x00daad14, 0xec63637a ] # fmadds f3, f3, f13, f12 (turn threshold * frame time + 1e-6)
+      - [ be32, 0x00daad18, 0x4b3f7754 ] # b 0x1a246c (back to the fcmpu)
+      - [ be32, 0x00daad30, 0x3c8000db ] # lis r4, 0xdb
+      - [ be32, 0x00daad34, 0xc004ac8c ] # lfs f0, -0x5374(r4) (second turn threshold)
+      - [ be32, 0x00daad38, 0xc184ac90 ] # lfs f12, -0x5370(r4) (1e-6)
+      - [ be32, 0x00daad3c, 0x3c80012e ] # lis r4, 0x12e
+      - [ be32, 0x00daad40, 0xc1a4ae0c ] # lfs f13, -0x51f4(r4) (frame time)
+      - [ be32, 0x00daad44, 0xec00637a ] # fmadds f0, f0, f13, f12 (second turn threshold * frame time + 1e-6)
+      - [ be32, 0x00daad48, 0xfc020000 ] # fcmpu cr0, f2, f0 (replaces fcmpu f2,f31)
+      - [ be32, 0x00daad4c, 0x4b3f7744 ] # b 0x1a2490 (back to the cror)
+      - [ be32, 0x001a230c, 0x48c08994 ] # b 0xdaaca0 (lfs f31,0(r3) (0x1a2288: frame displacement dropped below 0.008 m per frame while moving; f31 was read only here and at 0x1a248c, both replaced))
+      - [ be32, 0x001a2310, 0x60000000 ] # nop  (fcmpu f29,f31 moved to the code cave)
+      - [ be32, 0x001a2338, 0x48c08998 ] # b 0xdaacd0 (lfs f1,8(r3) (below 0.015 m per frame from rest))
+      - [ be32, 0x001a233c, 0x60000000 ] # nop  (fcmpu f29,f1 moved to the code cave)
+      - [ be32, 0x001a2468, 0x48c08898 ] # b 0xdaad00 (lfs f3,8(r3) (turn: yaw change per frame +0x180 dropped below 0.015 rad per frame))
+      - [ be32, 0x001a248c, 0x48c088a4 ] # b 0xdaad30 (fcmpu f2,f31 (0.008 rad per frame))
+      # ==== Menus: D-pad auto-repeat timed in seconds ====
+      - [ be32, 0x003764b0, 0x38600340 ] # li r3,0x1a -> li r3,0x340 (reset value of the 4th D-pad hold counter, see below)
+      - [ be32, 0x003761f0, 0x807d0058 ] # lwz r3, 0x58(r29) (UI pad update 0x375ea0, D-pad auto-repeat of the menus: the hold counters count time in 1/960 s units instead of frames)
+      - [ be32, 0x003761f4, 0xc1a28fd4 ] # lfs f13, -0x702c(r2) (TOC 0xf02cdc = 960.0)
+      - [ be32, 0x003761f8, 0xedbf0372 ] # fmuls f13, f31, f13 (f31 = real frame time, clock +0x14)
+      - [ be32, 0x003761fc, 0xfda0681c ] # fctiw f13, f13
+      - [ be32, 0x00376200, 0xd9a10308 ] # stfd f13, 0x308(r1)
+      - [ be32, 0x00376204, 0x8161030c ] # lwz r11, 0x30c(r1) (r11 = frame time in 1/960 s)
+      - [ be32, 0x00376208, 0x80a40008 ] # lwz r5, 8(r4)
+      - [ be32, 0x0037620c, 0x7ca55a14 ] # add r5, r5, r11
+      - [ be32, 0x00376210, 0x546604e7 ] # rlwinm. r6, r3, 0, 0x13, 0x13
+      - [ be32, 0x00376214, 0x40820008 ] # bne 0x37621c
+      - [ be32, 0x00376218, 0x38a00000 ] # li r5, 0
+      - [ be32, 0x0037621c, 0x90a40008 ] # stw r5, 8(r4)
+      - [ be32, 0x00376220, 0x2c0503c0 ] # cmpwi r5, 0x3c0 (960 = 30 frames at 30 FPS: first repeat after 1 s, as before)
+      - [ be32, 0x00376224, 0x41800014 ] # blt 0x376238
+      - [ be32, 0x00376228, 0x80dd0050 ] # lwz r6, 0x50(r29)
+      - [ be32, 0x0037622c, 0x60c61000 ] # ori r6, r6, 0x1000
+      - [ be32, 0x00376230, 0x90dd0050 ] # stw r6, 0x50(r29)
+      - [ be32, 0x00376234, 0x38a00340 ] # li r5, 0x340 (832 = 26 frames at 30 FPS: next repeat every 4/30 s, as before)
+      - [ be32, 0x00376238, 0x90a40008 ] # stw r5, 8(r4)
+      - [ be32, 0x0037623c, 0x80a4000c ] # lwz r5, 0xc(r4)
+      - [ be32, 0x00376240, 0x7ca55a14 ] # add r5, r5, r11
+      - [ be32, 0x00376244, 0x54660463 ] # rlwinm. r6, r3, 0, 0x11, 0x11
+      - [ be32, 0x00376248, 0x40820008 ] # bne 0x376250
+      - [ be32, 0x0037624c, 0x38a00000 ] # li r5, 0
+      - [ be32, 0x00376250, 0x90a4000c ] # stw r5, 0xc(r4)
+      - [ be32, 0x00376254, 0x2c0503c0 ] # cmpwi r5, 0x3c0
+      - [ be32, 0x00376258, 0x41800014 ] # blt 0x37626c
+      - [ be32, 0x0037625c, 0x80dd0050 ] # lwz r6, 0x50(r29)
+      - [ be32, 0x00376260, 0x60c64000 ] # ori r6, r6, 0x4000
+      - [ be32, 0x00376264, 0x90dd0050 ] # stw r6, 0x50(r29)
+      - [ be32, 0x00376268, 0x38a00340 ] # li r5, 0x340
+      - [ be32, 0x0037626c, 0x90a4000c ] # stw r5, 0xc(r4)
+      - [ be32, 0x00376270, 0x80a40010 ] # lwz r5, 0x10(r4)
+      - [ be32, 0x00376274, 0x7ca55a14 ] # add r5, r5, r11
+      - [ be32, 0x00376278, 0x54660421 ] # rlwinm. r6, r3, 0, 0x10, 0x10
+      - [ be32, 0x0037627c, 0x40820008 ] # bne 0x376284
+      - [ be32, 0x00376280, 0x38a00000 ] # li r5, 0
+      - [ be32, 0x00376284, 0x90a40010 ] # stw r5, 0x10(r4)
+      - [ be32, 0x00376288, 0x2c0503c0 ] # cmpwi r5, 0x3c0
+      - [ be32, 0x0037628c, 0x41800014 ] # blt 0x3762a0
+      - [ be32, 0x00376290, 0x80dd0050 ] # lwz r6, 0x50(r29)
+      - [ be32, 0x00376294, 0x60c68000 ] # ori r6, r6, 0x8000
+      - [ be32, 0x00376298, 0x90dd0050 ] # stw r6, 0x50(r29)
+      - [ be32, 0x0037629c, 0x38a00340 ] # li r5, 0x340
+      - [ be32, 0x003762a0, 0x90a40010 ] # stw r5, 0x10(r4)
+      - [ be32, 0x003762a4, 0x80a40014 ] # lwz r5, 0x14(r4)
+      - [ be32, 0x003762a8, 0x7ca55a14 ] # add r5, r5, r11
+      - [ be32, 0x003762ac, 0x546604a5 ] # rlwinm. r6, r3, 0, 0x12, 0x12
+      - [ be32, 0x003762b0, 0x40820008 ] # bne 0x3762b8
+      - [ be32, 0x003762b4, 0x38a00000 ] # li r5, 0
+      - [ be32, 0x003762b8, 0x90a40014 ] # stw r5, 0x14(r4)
+      - [ be32, 0x003762bc, 0x2c8503c0 ] # cmpwi cr1, r5, 0x3c0 (cr1 is tested at 0x3762e4, handler 0x3764ac)
+      - [ be32, 0x003762c0, 0x60000000 ] # nop
+      - [ be32, 0x003762c4, 0x60000000 ] # nop
+      - [ be32, 0x003762c8, 0x60000000 ] # nop
+      - [ be32, 0x003762cc, 0x60000000 ] # nop
+      - [ be32, 0x003762d0, 0x60000000 ] # nop
+      - [ be32, 0x003762d4, 0x60000000 ] # nop
+      - [ be32, 0x003762d8, 0x60000000 ] # nop
+      - [ be32, 0x003762dc, 0x60000000 ] # nop
+      - [ be32, 0x003762e0, 0x60000000 ] # nop
 
   R3_FPS_v105: &R3_FPS_v105
-    - [ be32, 0x0075fa70, 0xec210828 ] # fmuls f1,f1,f31 -> fsubs f1,f1,f1 (frame limiter 0x75f9c0: wait time 0, so it never waits)
-    - [ be32, 0x0075fb00, 0xec210828 ] # same, second branch
-    - [ be32, 0x003ffd98, 0x3ca03b88 ] # lis r5,0x3d08 -> lis r5,0x3b88 (gameplay clock minimum frame time 1/30 -> 1/240 s)
-    - [ be32, 0x00817b68, 0x3f711111 ] # double 1/75 -> 1/240 (clock reset 0x817b70 raises the minimum frame time to this value), high word
-    - [ be32, 0x00817b6c, 0x11111111 ] # low word
-    - [ be32, 0x0080ea8c, 0x38600001 ] # lwz r3,0x3800(r6) -> li r3,1 (vblank handler: flip released at every vblank instead of every 2)
-    - [ be32, 0x001b8ac4, 0xc3e300a4 ] # lfs f31,0xa0(r3) -> lfs f31,0xa4(r3) (hero walk update 0x1b87b8: the velocity cut-off thresholds use the frame time instead of the time scale 1.0)
-    - [ be32, 0x001b8ae4, 0xc043004c ] # lfs f2,0xc(r3) -> lfs f2,0x4c(r3) (moving cut-off reads the new constant at 0x1b87ac; 0x1b876c 0.3 is also used at 0x1b8f64)
-    - [ be32, 0x001b87ac, 0x41900000 ] # unused pool word 0.0 -> 18.0 (moving cut-off 0.3 m/s at 1/60 s = 18.0 * frame time)
-    - [ be32, 0x001b87a0, 0x41400000 ] # 0.2 -> 12.0 (cut-off from rest, read only at 0x1b8fc8: 0.2 m/s at 1/60 s = 12.0 * frame time)
-    - [ be32, 0x0038bc50, 0x38600340 ] # li r3,0x1a -> li r3,0x340 (reset value of the 4th D-pad hold counter, see below)
-    - [ be32, 0x0038b990, 0x807d0058 ] # lwz r3, 0x58(r29) (UI pad update 0x38b570, D-pad auto-repeat of the menus: the hold counters count time in 1/960 s units instead of frames)
-    - [ be32, 0x0038b994, 0xc1a28fdc ] # lfs f13, -0x7024(r2) (TOC 0xf33304 = 960.0)
-    - [ be32, 0x0038b998, 0xedbf0372 ] # fmuls f13, f31, f13 (f31 = real frame time, clock +0x14)
-    - [ be32, 0x0038b99c, 0xfda0681c ] # fctiw f13, f13
-    - [ be32, 0x0038b9a0, 0xd9a10308 ] # stfd f13, 0x308(r1)
-    - [ be32, 0x0038b9a4, 0x8161030c ] # lwz r11, 0x30c(r1) (r11 = frame time in 1/960 s)
-    - [ be32, 0x0038b9a8, 0x80a40008 ] # lwz r5, 8(r4)
-    - [ be32, 0x0038b9ac, 0x7ca55a14 ] # add r5, r5, r11
-    - [ be32, 0x0038b9b0, 0x546604e7 ] # rlwinm. r6, r3, 0, 0x13, 0x13
-    - [ be32, 0x0038b9b4, 0x40820008 ] # bne 0x38b9bc
-    - [ be32, 0x0038b9b8, 0x38a00000 ] # li r5, 0
-    - [ be32, 0x0038b9bc, 0x90a40008 ] # stw r5, 8(r4)
-    - [ be32, 0x0038b9c0, 0x2c0503c0 ] # cmpwi r5, 0x3c0 (960 = 30 frames at 30 FPS: first repeat after 1 s, as before)
-    - [ be32, 0x0038b9c4, 0x41800014 ] # blt 0x38b9d8
-    - [ be32, 0x0038b9c8, 0x80dd0050 ] # lwz r6, 0x50(r29)
-    - [ be32, 0x0038b9cc, 0x60c61000 ] # ori r6, r6, 0x1000
-    - [ be32, 0x0038b9d0, 0x90dd0050 ] # stw r6, 0x50(r29)
-    - [ be32, 0x0038b9d4, 0x38a00340 ] # li r5, 0x340 (832 = 26 frames at 30 FPS: next repeat every 4/30 s, as before)
-    - [ be32, 0x0038b9d8, 0x90a40008 ] # stw r5, 8(r4)
-    - [ be32, 0x0038b9dc, 0x80a4000c ] # lwz r5, 0xc(r4)
-    - [ be32, 0x0038b9e0, 0x7ca55a14 ] # add r5, r5, r11
-    - [ be32, 0x0038b9e4, 0x54660463 ] # rlwinm. r6, r3, 0, 0x11, 0x11
-    - [ be32, 0x0038b9e8, 0x40820008 ] # bne 0x38b9f0
-    - [ be32, 0x0038b9ec, 0x38a00000 ] # li r5, 0
-    - [ be32, 0x0038b9f0, 0x90a4000c ] # stw r5, 0xc(r4)
-    - [ be32, 0x0038b9f4, 0x2c0503c0 ] # cmpwi r5, 0x3c0
-    - [ be32, 0x0038b9f8, 0x41800014 ] # blt 0x38ba0c
-    - [ be32, 0x0038b9fc, 0x80dd0050 ] # lwz r6, 0x50(r29)
-    - [ be32, 0x0038ba00, 0x60c64000 ] # ori r6, r6, 0x4000
-    - [ be32, 0x0038ba04, 0x90dd0050 ] # stw r6, 0x50(r29)
-    - [ be32, 0x0038ba08, 0x38a00340 ] # li r5, 0x340
-    - [ be32, 0x0038ba0c, 0x90a4000c ] # stw r5, 0xc(r4)
-    - [ be32, 0x0038ba10, 0x80a40010 ] # lwz r5, 0x10(r4)
-    - [ be32, 0x0038ba14, 0x7ca55a14 ] # add r5, r5, r11
-    - [ be32, 0x0038ba18, 0x54660421 ] # rlwinm. r6, r3, 0, 0x10, 0x10
-    - [ be32, 0x0038ba1c, 0x40820008 ] # bne 0x38ba24
-    - [ be32, 0x0038ba20, 0x38a00000 ] # li r5, 0
-    - [ be32, 0x0038ba24, 0x90a40010 ] # stw r5, 0x10(r4)
-    - [ be32, 0x0038ba28, 0x2c0503c0 ] # cmpwi r5, 0x3c0
-    - [ be32, 0x0038ba2c, 0x41800014 ] # blt 0x38ba40
-    - [ be32, 0x0038ba30, 0x80dd0050 ] # lwz r6, 0x50(r29)
-    - [ be32, 0x0038ba34, 0x60c68000 ] # ori r6, r6, 0x8000
-    - [ be32, 0x0038ba38, 0x90dd0050 ] # stw r6, 0x50(r29)
-    - [ be32, 0x0038ba3c, 0x38a00340 ] # li r5, 0x340
-    - [ be32, 0x0038ba40, 0x90a40010 ] # stw r5, 0x10(r4)
-    - [ be32, 0x0038ba44, 0x80a40014 ] # lwz r5, 0x14(r4)
-    - [ be32, 0x0038ba48, 0x7ca55a14 ] # add r5, r5, r11
-    - [ be32, 0x0038ba4c, 0x546604a5 ] # rlwinm. r6, r3, 0, 0x12, 0x12
-    - [ be32, 0x0038ba50, 0x40820008 ] # bne 0x38ba58
-    - [ be32, 0x0038ba54, 0x38a00000 ] # li r5, 0
-    - [ be32, 0x0038ba58, 0x90a40014 ] # stw r5, 0x14(r4)
-    - [ be32, 0x0038ba5c, 0x2c8503c0 ] # cmpwi cr1, r5, 0x3c0 (cr1 is tested at 0x38ba84, handler 0x38bc4c)
-    - [ be32, 0x0038ba60, 0x60000000 ] # nop
-    - [ be32, 0x0038ba64, 0x60000000 ] # nop
-    - [ be32, 0x0038ba68, 0x60000000 ] # nop
-    - [ be32, 0x0038ba6c, 0x60000000 ] # nop
-    - [ be32, 0x0038ba70, 0x60000000 ] # nop
-    - [ be32, 0x0038ba74, 0x60000000 ] # nop
-    - [ be32, 0x0038ba78, 0x60000000 ] # nop
-    - [ be32, 0x0038ba7c, 0x60000000 ] # nop
-    - [ be32, 0x0038ba80, 0x60000000 ] # nop
+      # ==== Frame rate: no frame limiter, flip at every vblank ====
+      - [ be32, 0x0075fa70, 0xec210828 ] # fmuls f1,f1,f31 -> fsubs f1,f1,f1 (frame limiter 0x75f9c0: wait time 0, so it never waits)
+      - [ be32, 0x0075fb00, 0xec210828 ] # same, second branch
+      - [ be32, 0x0080ea8c, 0x38600001 ] # lwz r3,0x3800(r6) -> li r3,1 (vblank handler: flip released at every vblank instead of every 2)
+      # ==== Gameplay clock: minimum frame time 1/240 s ====
+      - [ be32, 0x003ffd98, 0x3ca03b88 ] # lis r5,0x3d08 -> lis r5,0x3b88 (gameplay clock minimum frame time 1/30 -> 1/240 s)
+      - [ be32, 0x00817b68, 0x3f711111 ] # double 1/75 -> 1/240 (clock reset 0x817b70 raises the minimum frame time to this value), high word
+      - [ be32, 0x00817b6c, 0x11111111 ] # low word
+      # ==== Hero walk and turn animations at any frame rate ====
+      - [ be32, 0x001b8ac4, 0xc3e300a4 ] # lfs f31,0xa0(r3) -> lfs f31,0xa4(r3) (hero walk update 0x1b87b8: the velocity cut-off thresholds use the frame time instead of the time scale 1.0)
+      - [ be32, 0x001b8ae4, 0xc043004c ] # lfs f2,0xc(r3) -> lfs f2,0x4c(r3) (moving cut-off reads the new constant at 0x1b87ac; 0x1b876c 0.3 is also used at 0x1b8f64)
+      - [ be32, 0x001b87ac, 0x41900000 ] # unused pool word 0.0 -> 18.0 (moving cut-off 0.3 m/s at 1/60 s = 18.0 * frame time)
+      - [ be32, 0x001b87a0, 0x41400000 ] # 0.2 -> 12.0 (cut-off from rest, read only at 0x1b8fc8: 0.2 m/s at 1/60 s = 12.0 * frame time)
+      # Hero frame displacement and turn 0x1a99f8 (feeds the walk and turn animations, hero+0xdf8 speed): the displacement
+      # was dropped below 0.008 m per frame while moving and 0.015 m per frame from rest, the yaw change below 0.015 and
+      # 0.008 rad per frame, so above 30 FPS slow walks and turns on the spot had no animation. Each threshold becomes a
+      # value per second times the frame time (clock 0x13175e8 +0xa4) + 1e-6: walk 0.05 m/s (below the walk velocity
+      # cut-offs above up to 240 FPS, so every walk animates), turn 0.1 and 0.05 rad/s. Code caves in zero padding.
+      - [ bef32, 0x00dd8000, 0.05 ] # walk threshold while moving, m/s (original 0.008 m per frame = 0.24 m/s at 30 FPS)
+      - [ bef32, 0x00dd8004, 0.05 ] # walk threshold from rest, m/s (original 0.015 m per frame = 0.45 m/s at 30 FPS)
+      - [ bef32, 0x00dd8008, 0.1 ] # turn threshold, rad/s (original 0.015 rad per frame = 0.45 rad/s at 30 FPS)
+      - [ bef32, 0x00dd800c, 0.05 ] # second turn threshold, rad/s (original 0.008 rad per frame = 0.24 rad/s at 30 FPS)
+      - [ bef32, 0x00dd8010, 1e-06 ] # added to every threshold
+      - [ be32, 0x00dd8020, 0x3c8000de ] # lis r4, 0xde
+      - [ be32, 0x00dd8024, 0xc0048000 ] # lfs f0, -0x8000(r4) (walk threshold while moving)
+      - [ be32, 0x00dd8028, 0xc1848010 ] # lfs f12, -0x7ff0(r4) (1e-6)
+      - [ be32, 0x00dd802c, 0x3c800131 ] # lis r4, 0x131
+      - [ be32, 0x00dd8030, 0xc1a4768c ] # lfs f13, 0x768c(r4) (frame time)
+      - [ be32, 0x00dd8034, 0xec00637a ] # fmadds f0, f0, f13, f12 (walk threshold while moving * frame time + 1e-6)
+      - [ be32, 0x00dd8038, 0xfc1d0000 ] # fcmpu cr0, f29, f0 (frame displacement length against it)
+      - [ be32, 0x00dd803c, 0x4b3d1a48 ] # b 0x1a9a84 (back to the blt)
+      - [ be32, 0x00dd8050, 0x3c8000de ] # lis r4, 0xde
+      - [ be32, 0x00dd8054, 0xc0248004 ] # lfs f1, -0x7ffc(r4) (walk threshold from rest)
+      - [ be32, 0x00dd8058, 0xc1848010 ] # lfs f12, -0x7ff0(r4) (1e-6)
+      - [ be32, 0x00dd805c, 0x3c800131 ] # lis r4, 0x131
+      - [ be32, 0x00dd8060, 0xc1a4768c ] # lfs f13, 0x768c(r4) (frame time)
+      - [ be32, 0x00dd8064, 0xec21637a ] # fmadds f1, f1, f13, f12 (walk threshold from rest * frame time + 1e-6)
+      - [ be32, 0x00dd8068, 0xfc1d0800 ] # fcmpu cr0, f29, f1
+      - [ be32, 0x00dd806c, 0x4b3d1a44 ] # b 0x1a9ab0 (back to the blt)
+      - [ be32, 0x00dd8080, 0x3c8000de ] # lis r4, 0xde
+      - [ be32, 0x00dd8084, 0xc0648008 ] # lfs f3, -0x7ff8(r4) (turn threshold)
+      - [ be32, 0x00dd8088, 0xc1848010 ] # lfs f12, -0x7ff0(r4) (1e-6)
+      - [ be32, 0x00dd808c, 0x3c800131 ] # lis r4, 0x131
+      - [ be32, 0x00dd8090, 0xc1a4768c ] # lfs f13, 0x768c(r4) (frame time)
+      - [ be32, 0x00dd8094, 0xec63637a ] # fmadds f3, f3, f13, f12 (turn threshold * frame time + 1e-6)
+      - [ be32, 0x00dd8098, 0x4b3d1b44 ] # b 0x1a9bdc (back to the fcmpu)
+      - [ be32, 0x00dd80b0, 0x3c8000de ] # lis r4, 0xde
+      - [ be32, 0x00dd80b4, 0xc004800c ] # lfs f0, -0x7ff4(r4) (second turn threshold)
+      - [ be32, 0x00dd80b8, 0xc1848010 ] # lfs f12, -0x7ff0(r4) (1e-6)
+      - [ be32, 0x00dd80bc, 0x3c800131 ] # lis r4, 0x131
+      - [ be32, 0x00dd80c0, 0xc1a4768c ] # lfs f13, 0x768c(r4) (frame time)
+      - [ be32, 0x00dd80c4, 0xec00637a ] # fmadds f0, f0, f13, f12 (second turn threshold * frame time + 1e-6)
+      - [ be32, 0x00dd80c8, 0xfc020000 ] # fcmpu cr0, f2, f0 (replaces fcmpu f2,f31)
+      - [ be32, 0x00dd80cc, 0x4b3d1b34 ] # b 0x1a9c00 (back to the cror)
+      - [ be32, 0x001a9a7c, 0x48c2e5a4 ] # b 0xdd8020 (lfs f31,0(r3) (0x1a99f8: frame displacement dropped below 0.008 m per frame while moving; f31 was read only here and at 0x1a9bfc, both replaced))
+      - [ be32, 0x001a9a80, 0x60000000 ] # nop  (fcmpu f29,f31 moved to the code cave)
+      - [ be32, 0x001a9aa8, 0x48c2e5a8 ] # b 0xdd8050 (lfs f1,8(r3) (below 0.015 m per frame from rest))
+      - [ be32, 0x001a9aac, 0x60000000 ] # nop  (fcmpu f29,f1 moved to the code cave)
+      - [ be32, 0x001a9bd8, 0x48c2e4a8 ] # b 0xdd8080 (lfs f3,8(r3) (turn: yaw change per frame +0x180 dropped below 0.015 rad per frame))
+      - [ be32, 0x001a9bfc, 0x48c2e4b4 ] # b 0xdd80b0 (fcmpu f2,f31 (0.008 rad per frame))
+      # ==== Menus: D-pad auto-repeat timed in seconds ====
+      - [ be32, 0x0038bc50, 0x38600340 ] # li r3,0x1a -> li r3,0x340 (reset value of the 4th D-pad hold counter, see below)
+      - [ be32, 0x0038b990, 0x807d0058 ] # lwz r3, 0x58(r29) (UI pad update 0x38b570, D-pad auto-repeat of the menus: the hold counters count time in 1/960 s units instead of frames)
+      - [ be32, 0x0038b994, 0xc1a28fdc ] # lfs f13, -0x7024(r2) (TOC 0xf33304 = 960.0)
+      - [ be32, 0x0038b998, 0xedbf0372 ] # fmuls f13, f31, f13 (f31 = real frame time, clock +0x14)
+      - [ be32, 0x0038b99c, 0xfda0681c ] # fctiw f13, f13
+      - [ be32, 0x0038b9a0, 0xd9a10308 ] # stfd f13, 0x308(r1)
+      - [ be32, 0x0038b9a4, 0x8161030c ] # lwz r11, 0x30c(r1) (r11 = frame time in 1/960 s)
+      - [ be32, 0x0038b9a8, 0x80a40008 ] # lwz r5, 8(r4)
+      - [ be32, 0x0038b9ac, 0x7ca55a14 ] # add r5, r5, r11
+      - [ be32, 0x0038b9b0, 0x546604e7 ] # rlwinm. r6, r3, 0, 0x13, 0x13
+      - [ be32, 0x0038b9b4, 0x40820008 ] # bne 0x38b9bc
+      - [ be32, 0x0038b9b8, 0x38a00000 ] # li r5, 0
+      - [ be32, 0x0038b9bc, 0x90a40008 ] # stw r5, 8(r4)
+      - [ be32, 0x0038b9c0, 0x2c0503c0 ] # cmpwi r5, 0x3c0 (960 = 30 frames at 30 FPS: first repeat after 1 s, as before)
+      - [ be32, 0x0038b9c4, 0x41800014 ] # blt 0x38b9d8
+      - [ be32, 0x0038b9c8, 0x80dd0050 ] # lwz r6, 0x50(r29)
+      - [ be32, 0x0038b9cc, 0x60c61000 ] # ori r6, r6, 0x1000
+      - [ be32, 0x0038b9d0, 0x90dd0050 ] # stw r6, 0x50(r29)
+      - [ be32, 0x0038b9d4, 0x38a00340 ] # li r5, 0x340 (832 = 26 frames at 30 FPS: next repeat every 4/30 s, as before)
+      - [ be32, 0x0038b9d8, 0x90a40008 ] # stw r5, 8(r4)
+      - [ be32, 0x0038b9dc, 0x80a4000c ] # lwz r5, 0xc(r4)
+      - [ be32, 0x0038b9e0, 0x7ca55a14 ] # add r5, r5, r11
+      - [ be32, 0x0038b9e4, 0x54660463 ] # rlwinm. r6, r3, 0, 0x11, 0x11
+      - [ be32, 0x0038b9e8, 0x40820008 ] # bne 0x38b9f0
+      - [ be32, 0x0038b9ec, 0x38a00000 ] # li r5, 0
+      - [ be32, 0x0038b9f0, 0x90a4000c ] # stw r5, 0xc(r4)
+      - [ be32, 0x0038b9f4, 0x2c0503c0 ] # cmpwi r5, 0x3c0
+      - [ be32, 0x0038b9f8, 0x41800014 ] # blt 0x38ba0c
+      - [ be32, 0x0038b9fc, 0x80dd0050 ] # lwz r6, 0x50(r29)
+      - [ be32, 0x0038ba00, 0x60c64000 ] # ori r6, r6, 0x4000
+      - [ be32, 0x0038ba04, 0x90dd0050 ] # stw r6, 0x50(r29)
+      - [ be32, 0x0038ba08, 0x38a00340 ] # li r5, 0x340
+      - [ be32, 0x0038ba0c, 0x90a4000c ] # stw r5, 0xc(r4)
+      - [ be32, 0x0038ba10, 0x80a40010 ] # lwz r5, 0x10(r4)
+      - [ be32, 0x0038ba14, 0x7ca55a14 ] # add r5, r5, r11
+      - [ be32, 0x0038ba18, 0x54660421 ] # rlwinm. r6, r3, 0, 0x10, 0x10
+      - [ be32, 0x0038ba1c, 0x40820008 ] # bne 0x38ba24
+      - [ be32, 0x0038ba20, 0x38a00000 ] # li r5, 0
+      - [ be32, 0x0038ba24, 0x90a40010 ] # stw r5, 0x10(r4)
+      - [ be32, 0x0038ba28, 0x2c0503c0 ] # cmpwi r5, 0x3c0
+      - [ be32, 0x0038ba2c, 0x41800014 ] # blt 0x38ba40
+      - [ be32, 0x0038ba30, 0x80dd0050 ] # lwz r6, 0x50(r29)
+      - [ be32, 0x0038ba34, 0x60c68000 ] # ori r6, r6, 0x8000
+      - [ be32, 0x0038ba38, 0x90dd0050 ] # stw r6, 0x50(r29)
+      - [ be32, 0x0038ba3c, 0x38a00340 ] # li r5, 0x340
+      - [ be32, 0x0038ba40, 0x90a40010 ] # stw r5, 0x10(r4)
+      - [ be32, 0x0038ba44, 0x80a40014 ] # lwz r5, 0x14(r4)
+      - [ be32, 0x0038ba48, 0x7ca55a14 ] # add r5, r5, r11
+      - [ be32, 0x0038ba4c, 0x546604a5 ] # rlwinm. r6, r3, 0, 0x12, 0x12
+      - [ be32, 0x0038ba50, 0x40820008 ] # bne 0x38ba58
+      - [ be32, 0x0038ba54, 0x38a00000 ] # li r5, 0
+      - [ be32, 0x0038ba58, 0x90a40014 ] # stw r5, 0x14(r4)
+      - [ be32, 0x0038ba5c, 0x2c8503c0 ] # cmpwi cr1, r5, 0x3c0 (cr1 is tested at 0x38ba84, handler 0x38bc4c)
+      - [ be32, 0x0038ba60, 0x60000000 ] # nop
+      - [ be32, 0x0038ba64, 0x60000000 ] # nop
+      - [ be32, 0x0038ba68, 0x60000000 ] # nop
+      - [ be32, 0x0038ba6c, 0x60000000 ] # nop
+      - [ be32, 0x0038ba70, 0x60000000 ] # nop
+      - [ be32, 0x0038ba74, 0x60000000 ] # nop
+      - [ be32, 0x0038ba78, 0x60000000 ] # nop
+      - [ be32, 0x0038ba7c, 0x60000000 ] # nop
+      - [ be32, 0x0038ba80, 0x60000000 ] # nop
 
 PPU-2701cf372814d59f26e771dc9394323d4f799682:
   "Unlock FPS":
@@ -66382,7 +66515,7 @@ PPU-2701cf372814d59f26e771dc9394323d4f799682:
         BCES01118: [ 01.00 ]
     Author: "Whatcookie, boma, digant73"
     Notes: *R3_FPS_Notes
-    Patch Version: 1.0
+    Patch Version: 1.1
     Patch:
       - [ load, *R3_FPS_v100 ]
   "Extended FOV":
@@ -66420,7 +66553,7 @@ PPU-cd72aa19da7e24a00802932d06460034c7d94fc6:
         BCES01118: [ 01.05 ]
     Author: "Whatcookie, boma, digant73"
     Notes: *R3_FPS_Notes
-    Patch Version: 1.0
+    Patch Version: 1.1
     Patch:
       - [ load, *R3_FPS_v105 ]
   "Extended FOV":
@@ -66467,7 +66600,7 @@ PPU-502feb2351d2b637a2704d5a50cb44bc1b781532:
         BCUS98176: [ 01.00 ]
     Author: "Whatcookie, boma, digant73"
     Notes: *R3_FPS_Notes
-    Patch Version: 1.0
+    Patch Version: 1.1
     Patch:
       - [ load, *R3_FPS_v100 ]
   "Extended FOV":
@@ -66505,7 +66638,7 @@ PPU-4aa1887bfdd285e3026e6a97d65ed617ddcf4789:
         BCUS98176: [ 01.05 ]
     Author: "Whatcookie, boma, digant73"
     Notes: *R3_FPS_Notes
-    Patch Version: 1.0
+    Patch Version: 1.1
     Patch:
       - [ load, *R3_FPS_v105 ]
   "Extended FOV":
@@ -67296,13 +67429,16 @@ PPU-f7ff4ca5d07f753244f290dc5e54907948e03613:
     Notes: "Sets the game speed to 60 FPS.\n- MaxSimFps 60, simulation timers at 60 Hz, frame limiter blocks on the max FPS\n- Simulation rate changes on level load are forced to 60 Hz\n- Reflected 4-byte data writes of 30.0f are ignored"
     Patch Version: 1.0
     Patch:
+      # ==== Simulation at 60 Hz ====
       - [ be16, 0x0145168a, 0x4270 ] # lis r4,0x41f0 -> lis r4,0x4270 (GameTimeSettings ctor: MaxSimFps 30.0 -> 60.0)
       - [ be32, 0x000147e8, 0x38a0003c ] # lwz r5,0x20(r4) -> li r5,60 (first sim timer created at 60 Hz instead of ForceSimRate)
       - [ be32, 0x00014824, 0x38a0003c ] # lwz r5,0x20(r4) -> li r5,60 (second sim timer created at 60 Hz instead of ForceSimRate)
+      # ==== Frame limiter at 60 FPS ====
       - [ be32, 0x00798c64, 0x38600000 ] # lwz r3,0x28(r31) -> li r3,0 (frame limiter: mode 0, block on the max FPS)
       - [ be64, 0x01a8f960, 0x3f91111111111111 ] # limiter constants: 1/30 -> 1/60
       - [ be64, 0x01a8f968, 0x404e000000000000 ] # limiter constants: 30.0 -> 60.0
       - [ be64, 0x01a8f970, 0x3f91111111111111 ] # limiter constants: 1/30 -> 1/60
+      # ==== 60 Hz kept on level load and from the settings ====
       # Reflection field copy, 4-byte case: skip the store when the value is 30.0f. The cave is the limiter mode 2 block (dead with mode 0)
       - [ be32, 0x004f6118, 0x482a2b7d ] # stw r3,0(r6) -> bl 0x798c94
       - [ be32, 0x00798c94, 0x3ca041f0 ] # lis r5,0x41f0
@@ -68496,7 +68632,7 @@ PPU-fbb251a511c29cb38f33da72675bdf041ceadf4e:
   "Disable MLAA":
     Games: *bf3_109_title
     Author: "digant73"
-    Notes: "Disables MLAA without manually toggling the setting ingame."
+    Notes: "Disables MLAA without manually toggling the setting ingame.\nImproves performance and allows resolution scaling to work.\nDisables the SPU post anti-aliasing (Edge MLAA).\n- Sharper image without the MLAA blur\n- No MLAA SPU jobs at the end of the frame"
     Patch Version: 1.0
     Patch:
       - [ be32, 0x00763bcc, 0x38600000 ]
@@ -68747,13 +68883,16 @@ PPU-ea51cf2cfb0c7455e442b0570b4c83e01f19308b:
     Notes: "Sets the game speed to 60 FPS.\n- MaxSimFps 60, simulation timers at 60 Hz, frame limiter blocks on the max FPS\n- Simulation rate changes on level load are forced to 60 Hz\n- Reflected 4-byte data writes of 30.0f are ignored"
     Patch Version: 1.1
     Patch:
+      # ==== Simulation at 60 Hz ====
       - [ be16, 0x017a5936, 0x4270 ] # lis r4,0x41f0 -> lis r4,0x4270 (GameTimeSettings ctor: MaxSimFps 30.0 -> 60.0)
       - [ be32, 0x00014848, 0x38a0003c ] # lwz r5,0x20(r4) -> li r5,60 (first sim timer created at 60 Hz instead of ForceSimRate)
       - [ be32, 0x00014884, 0x38a0003c ] # lwz r5,0x20(r4) -> li r5,60 (second sim timer created at 60 Hz instead of ForceSimRate)
+      # ==== Frame limiter at 60 FPS ====
       - [ be32, 0x009b720c, 0x38800000 ] # lwz r4,0x28(r31) -> li r4,0 (frame limiter: mode 0, block on the max FPS)
       - [ be64, 0x01ead298, 0x3f91111111111111 ] # limiter constants: 1/30 -> 1/60
       - [ be64, 0x01ead2a0, 0x404e000000000000 ] # limiter constants: 30.0 -> 60.0
       - [ be64, 0x01ead2a8, 0x3f91111111111111 ] # limiter constants: 1/30 -> 1/60
+      # ==== 60 Hz kept on level load and from the settings ====
       # Reflection field copy, 4-byte case: skip the store when the value is 30.0f. The cave is the limiter mode 1 block (dead with mode 0)
       - [ be32, 0x006e9a84, 0x482cd7f1 ] # stw r3,0(r6) -> bl 0x9b7274
       - [ be32, 0x009b7274, 0x3ca041f0 ] # lis r5,0x41f0
@@ -68774,7 +68913,7 @@ PPU-ea51cf2cfb0c7455e442b0570b4c83e01f19308b:
       "Battlefield Hardline":
         BLES02039: [ 01.08 ]
     Author: "digant73"
-    Notes: "Disables the SPU post anti-aliasing (Edge MLAA).\n- Sharper image without the MLAA blur\n- No MLAA SPU jobs at the end of the frame"
+    Notes: "Improves performance and allows resolution scaling to work.\nDisables the SPU post anti-aliasing (Edge MLAA).\n- Sharper image without the MLAA blur\n- No MLAA SPU jobs at the end of the frame"
     Patch Version: 1.0
     Patch:
       - [ be32, 0x00b75a5c, 0x38600000 ] # lbz r3,0x202(r3) -> li r3,0 (PostProcess.Ps3EdgeMlaaEnable read as false: the present path skips the MLAA kick)
@@ -76648,11 +76787,13 @@ PPU-55607a860b81efeb1ad12214b55bd4e7986b027d:
     Notes: "Unlocks the frame rate up to the Vblank Frequency set in RPCS3 (e.g. 120 Hz for 120 FPS) and advances the game by the real frame time, so the game speed is correct at any Vblank Frequency."
     Patch Version: 1.0
     Patch:
+      # ==== Flip at every vblank ====
       - [ be32, 0x0084a000, 0x38c00001 ] # lwz r6, 0x28(r30) -> li r6, 1 (initial flip interval of the VBlank flip handler)
       - [ be32, 0x0084a020, 0x38000001 ] # lwz r0, 0x28(r30) -> li r0, 1 (initial renderer flip interval)
       - [ be32, 0x00017090, 0x38800001 ] # li r4, 2 -> li r4, 1 (flip interval setter)
       - [ be32, 0x0005ba08, 0x38800001 ] # li r4, 2 -> li r4, 1 (flip interval setter)
       - [ be32, 0x000d1748, 0x38800001 ] # li r4, 2 -> li r4, 1 (flip interval setter)
+      # ==== Frame time from the timebase ====
       - [ be32, 0x00132d60, 0x7c6c42e6 ] # lwz r3, 0(r28) -> mftb r3 (game tick: frame time from the timebase)
       - [ be32, 0x00132d6c, 0x815f0008 ] # bl VBlank count getter -> lwz r10, 8(r31) (timebase at the previous frame)
       - [ be32, 0x00132d70, 0x7c0a1850 ] # ld r2, 0x28(r1) -> subf r0, r10, r3
@@ -76674,6 +76815,7 @@ PPU-55607a860b81efeb1ad12214b55bd4e7986b027d:
       - [ be32, 0x00132db0, 0xd0029200 ] # stfs f0, -0x6e00(r2) (1/60 constant = frame time)
       - [ be32, 0x00132db4, 0x60000000 ] # nop
       - [ be32, 0x00132de0, 0x48000030 ] # ble cr7 -> b 0x132e10 (no 50 Hz extra tick)
+      # ==== Frame time instead of the refresh rate ====
       - [ be32, 0x00011270, 0xc3e29200 ] # lfs f31, 0x30(r) -> lfs f31, -0x6e00(r2) (frame time instead of the refresh rate)
       - [ be32, 0x000112d0, 0xec2107f2 ] # fdivs f1, f1, f31 -> fmuls f1, f1, f31
       - [ be32, 0x00012dbc, 0xc0029200 ] # lfs f0, 0x30(r) -> lfs f0, -0x6e00(r2) (frame time instead of the refresh rate)
@@ -76696,11 +76838,13 @@ PPU-a87309d1889eafae04bd1e78986b1065ac471858:
     Notes: "Unlocks the frame rate up to the Vblank Frequency set in RPCS3 (e.g. 120 Hz for 120 FPS) and advances the game by the real frame time, so the game speed is correct at any Vblank Frequency."
     Patch Version: 1.0
     Patch:
+      # ==== Flip at every vblank ====
       - [ be32, 0x0080f240, 0x38c00001 ] # lwz r6, 0x28(r30) -> li r6, 1 (initial flip interval of the VBlank flip handler)
       - [ be32, 0x0080f260, 0x38000001 ] # lwz r0, 0x28(r30) -> li r0, 1 (initial renderer flip interval)
       - [ be32, 0x00017058, 0x38800001 ] # li r4, 2 -> li r4, 1 (flip interval setter)
       - [ be32, 0x000583c0, 0x38800001 ] # li r4, 2 -> li r4, 1 (flip interval setter)
       - [ be32, 0x000c12ac, 0x38800001 ] # li r4, 2 -> li r4, 1 (flip interval setter)
+      # ==== Frame time from the timebase ====
       - [ be32, 0x00118c28, 0x7c6c42e6 ] # lwz r3, 0(r28) -> mftb r3 (game tick: frame time from the timebase)
       - [ be32, 0x00118c34, 0x815f0008 ] # bl VBlank count getter -> lwz r10, 8(r31) (timebase at the previous frame)
       - [ be32, 0x00118c38, 0x7c0a1850 ] # ld r2, 0x28(r1) -> subf r0, r10, r3
@@ -76722,6 +76866,7 @@ PPU-a87309d1889eafae04bd1e78986b1065ac471858:
       - [ be32, 0x00118c78, 0xd0029168 ] # stfs f0, -0x6e98(r2) (1/60 constant = frame time)
       - [ be32, 0x00118c7c, 0x60000000 ] # nop
       - [ be32, 0x00118ca8, 0x48000030 ] # ble cr7 -> b 0x132e10 (no 50 Hz extra tick)
+      # ==== Frame time instead of the refresh rate ====
       - [ be32, 0x000112c4, 0xc3e29168 ] # lfs f31, 0x30(r) -> lfs f31, -0x6e98(r2) (frame time instead of the refresh rate)
       - [ be32, 0x00011324, 0xec2107f2 ] # fdivs f1, f1, f31 -> fmuls f1, f1, f31
       - [ be32, 0x00012dc4, 0xc0029168 ] # lfs f0, 0x30(r) -> lfs f0, -0x6e98(r2) (frame time instead of the refresh rate)
@@ -79371,29 +79516,6 @@ PPU-0e774c4d110cbee22a4afc20197c99203f46800c:
     Patch Version: 1.0
     Patch:
       - [ be32, 0x003c21f8, 0x38600000 ]
-  "Remove Clouds":
-    Games:
-      "Warhawk":
-        NPUA80077: [01.50]
-    Author: "Score"
-    Patch Version: 1.0
-    Group: ""
-    Notes: "Hijack the texture loading function and override the clouds being rendered."
-    Patch:
-      - [be64, 0x00747E94, 0xF821FFF1F9C10008]
-      - [be64, 0x00747E9C, 0x2C0900BC4082004C]
-      - [be64, 0x00747EA4, 0x2C0A003240820044]
-      - [be64, 0x00747EAC, 0x2C1A00074082003C]
-      - [be64, 0x00747EB4, 0x3DC000BB61CEF0B0]
-      - [be64, 0x00747EBC, 0x7C0670004082002C]
-      - [be64, 0x00747EC4, 0x3DC0000461CE1D08]
-      - [be64, 0x00747ECC, 0x7C0770004082001C]
-      - [be64, 0x00747ED4, 0x3DC0001461CE1EFC]
-      - [be64, 0x00747EDC, 0x7C0870004082000C]
-      - [be64, 0x00747EE4, 0x3860000048000008]
-      - [be64, 0x00747EEC, 0xA0640000E9C10008]
-      - [be64, 0x00747EF4, 0x382100104BCC20BC]
-      - [be32, 0x00409FB0, 0x4833DEE4]
   "Skip Intro Movie":
     Games:
       "Warhawk":
@@ -79433,29 +79555,6 @@ PPU-8b103b01ea3f394a508efb140b1476da59a839a8:
     Patch Version: 1.0
     Patch:
       - [ be32, 0x003c2268, 0x38600000 ]
-  "Remove Clouds":
-    Games:
-      "Warhawk":
-        NPEA00017: [01.50]
-    Author: "Score"
-    Patch Version: 1.0
-    Group: ""
-    Notes: "Hijack the texture loading function and override the clouds being rendered."
-    Patch:
-      - [be64, 0x00747E94, 0xF821FFF1F9C10008]
-      - [be64, 0x00747E9C, 0x2C0900BC4082004C]
-      - [be64, 0x00747EA4, 0x2C0A003240820044]
-      - [be64, 0x00747EAC, 0x2C1A00074082003C]
-      - [be64, 0x00747EB4, 0x3DC000BB61CEF0B0]
-      - [be64, 0x00747EBC, 0x7C0670004082002C]
-      - [be64, 0x00747EC4, 0x3DC0000461CE1D08]
-      - [be64, 0x00747ECC, 0x7C0770004082001C]
-      - [be64, 0x00747ED4, 0x3DC0001461CE1EFC]
-      - [be64, 0x00747EDC, 0x7C0870004082000C]
-      - [be64, 0x00747EE4, 0x3860000048000008]
-      - [be64, 0x00747EEC, 0xA0640000E9C10008]
-      - [be64, 0x00747EF4, 0x382100104BCC212C]
-      - [be32, 0x0040A020, 0x4833DE74]
   "Skip Intro Movie":
     Games:
       "Warhawk":
@@ -79495,29 +79594,6 @@ PPU-33a28c181e111855d1b024650a313e85610d5d84:
     Patch Version: 1.0
     Patch:
       - [ be32, 0x003c2208, 0x38600000 ]
-  "Remove Clouds":
-    Games:
-      "Warhawk":
-        BCUS98117: [01.50]
-    Author: "Score"
-    Patch Version: 1.0
-    Group: ""
-    Notes: "Hijack the texture loading function and override the clouds being rendered."
-    Patch:
-      - [be64, 0x00747E94, 0xF821FFF1F9C10008]
-      - [be64, 0x00747E9C, 0x2C0900BC4082004C]
-      - [be64, 0x00747EA4, 0x2C0A003240820044]
-      - [be64, 0x00747EAC, 0x2C1A00074082003C]
-      - [be64, 0x00747EB4, 0x3DC000BB61CEF0B0]
-      - [be64, 0x00747EBC, 0x7C0670004082002C]
-      - [be64, 0x00747EC4, 0x3DC0000461CE1D08]
-      - [be64, 0x00747ECC, 0x7C0770004082001C]
-      - [be64, 0x00747ED4, 0x3DC0001461CE1EFC]
-      - [be64, 0x00747EDC, 0x7C0870004082000C]
-      - [be64, 0x00747EE4, 0x3860000048000008]
-      - [be64, 0x00747EEC, 0xA0640000E9C10008]
-      - [be64, 0x00747EF4, 0x382100104BCC20BC]
-      - [be32, 0x00409FB0, 0x4833DEE4]
   "Skip Intro Movie":
     Games:
       "Warhawk":
@@ -79557,29 +79633,6 @@ PPU-0eb6367a3c104c729305bec4d15ccb85147688bd:
     Patch Version: 1.0
     Patch:
       - [ be32, 0x003c2268, 0x38600000 ]
-  "Remove Clouds":
-    Games:
-      "Warhawk":
-        BCES00008: [01.50]
-    Author: "Score"
-    Patch Version: 1.0
-    Group: ""
-    Notes: "Hijack the texture loading function and override the clouds being rendered."
-    Patch:
-      - [be64, 0x00747E94, 0xF821FFF1F9C10008]
-      - [be64, 0x00747E9C, 0x2C0900BC4082004C]
-      - [be64, 0x00747EA4, 0x2C0A003240820044]
-      - [be64, 0x00747EAC, 0x2C1A00074082003C]
-      - [be64, 0x00747EB4, 0x3DC000BB61CEF0B0]
-      - [be64, 0x00747EBC, 0x7C0670004082002C]
-      - [be64, 0x00747EC4, 0x3DC0000461CE1D08]
-      - [be64, 0x00747ECC, 0x7C0770004082001C]
-      - [be64, 0x00747ED4, 0x3DC0001461CE1EFC]
-      - [be64, 0x00747EDC, 0x7C0870004082000C]
-      - [be64, 0x00747EE4, 0x3860000048000008]
-      - [be64, 0x00747EEC, 0xA0640000E9C10008]
-      - [be64, 0x00747EF4, 0x382100104BCC212C]
-      - [be32, 0x0040A020, 0x4833DE74]
   "Skip Intro Movie":
     Games:
       "Warhawk":
@@ -79619,29 +79672,6 @@ PPU-3f6269a9a2f732c90c0017c963fb52722e6b08a8:
     Patch Version: 1.0
     Patch:
       - [ be32, 0x003c2208, 0x38600000 ]
-  "Remove Clouds":
-    Games:
-      "Warhawk":
-        BCAS20015: [01.50]
-    Author: "Score"
-    Patch Version: 1.0
-    Group: ""
-    Notes: "Hijack the texture loading function and override the clouds being rendered."
-    Patch:
-      - [be64, 0x00747E94, 0xF821FFF1F9C10008]
-      - [be64, 0x00747E9C, 0x2C0900BC4082004C]
-      - [be64, 0x00747EA4, 0x2C0A003240820044]
-      - [be64, 0x00747EAC, 0x2C1A00074082003C]
-      - [be64, 0x00747EB4, 0x3DC000BB61CEF0B0]
-      - [be64, 0x00747EBC, 0x7C0670004082002C]
-      - [be64, 0x00747EC4, 0x3DC0000461CE1D08]
-      - [be64, 0x00747ECC, 0x7C0770004082001C]
-      - [be64, 0x00747ED4, 0x3DC0001461CE1EFC]
-      - [be64, 0x00747EDC, 0x7C0870004082000C]
-      - [be64, 0x00747EE4, 0x3860000048000008]
-      - [be64, 0x00747EEC, 0xA0640000E9C10008]
-      - [be64, 0x00747EF4, 0x382100104BCC20CC]
-      - [be32, 0x00409FC0, 0x4833DED4]
   "Skip Intro Movie":
     Games:
       "Warhawk":
