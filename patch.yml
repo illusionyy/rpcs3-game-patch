@@ -66235,28 +66235,46 @@ PPU-6e4f122b76c248c3944b04a71ef1a2288a174eab:
       - [ be32, 0x001bf91c, 0x60000000 ]
 
 Anchors:
-  R3_FPS_Notes: &R3_FPS_Notes
-    "Unlocks the frame rate up to the Vblank Frequency set in RPCS3 (e.g. 120 Hz for 120 FPS), in game and in menus.\nKnown issue: above 30 FPS the Bullseye bullet trails are not visible."
+  r3_aa_notes: &r3_aa_notes
+    "Removes the aim assist of the right stick: no look speed reduction when the crosshair is over an enemy and no pull of the view toward the target. The view always turns at the speed given by the right stick."
+
+  r3_dof_notes: &r3_dof_notes
+    "Disables the depth of field pass (aim blur).\nThe pass is skipped entirely: no DOF blits, SPU jobs or composite."
+
+  r3_mb_notes: &r3_mb_notes
+    "Disables the camera motion blur. It can be used together with the Third Person Camera patch."
 
   r3_store_notes: &r3_store_notes
     "All the items of the store menu are unlocked without spending points: cheats, skins, art, titles and videos. The save data is not changed."
 
-  r3_aa_notes: &r3_aa_notes
-    "Removes the aim assist of the right stick: no look speed reduction when the crosshair is over an enemy and no pull of the view toward the target. The view always turns at the speed given by the right stick."
-
-  r3_100_store: &r3_100_store
-    - [ be32, 0x00438264, 0x60000000 ] # bne 0x438270 -> nop (unlock check: always returns unlocked for every category)
-
-  r3_105_store: &r3_105_store
-    - [ be32, 0x0045718c, 0x60000000 ] # bne 0x457198 -> nop (unlock check: always returns unlocked for every category)
+  R3_FPS_Notes: &R3_FPS_Notes
+    "Unlocks the frame rate up to the Vblank Frequency set in RPCS3 (e.g. 120 Hz for 120 FPS), in game and in menus.\nKnown issue: above 30 FPS the Bullseye bullet trails are not visible."
 
   r3_100_aa: &r3_100_aa
-    - [ be32, 0x0017d83c, 0xffe0c090 ] # stfs f31,0x16dc(r31) -> fmr f31,f24 (hero look update: blend factor between the stick turn rate and the target tracking rate forced to 1.0, stick rate only)
-    - [ be32, 0x00180e4c, 0xec221028 ] # fmuls f1,f1,f2 -> fsubs f1,f2,f2 (target selection: aim assist strength on the current target stored as 0, no turn/tilt speed pull toward the target rate)
+      - [ be32, 0x0017d83c, 0xffe0c090 ] # stfs f31,0x16dc(r31) -> fmr f31,f24 (hero look update: blend factor between the stick turn rate and the target tracking rate forced to 1.0, stick rate only)
+      - [ be32, 0x00180e4c, 0xec221028 ] # fmuls f1,f1,f2 -> fsubs f1,f2,f2 (target selection: aim assist strength on the current target stored as 0, no turn/tilt speed pull toward the target rate)
 
   r3_105_aa: &r3_105_aa
-    - [ be32, 0x00183d88, 0xffe0b090 ] # stfs f31,0x16dc(r31) -> fmr f31,f22 (hero look update: blend factor between the stick turn rate and the target tracking rate forced to 1.0, stick rate only)
-    - [ be32, 0x001873c4, 0xec221028 ] # fmuls f1,f1,f2 -> fsubs f1,f2,f2 (target selection: aim assist strength on the current target stored as 0, no turn/tilt speed pull toward the target rate)
+      - [ be32, 0x00183d88, 0xffe0b090 ] # stfs f31,0x16dc(r31) -> fmr f31,f22 (hero look update: blend factor between the stick turn rate and the target tracking rate forced to 1.0, stick rate only)
+      - [ be32, 0x001873c4, 0xec221028 ] # fmuls f1,f1,f2 -> fsubs f1,f2,f2 (target selection: aim assist strength on the current target stored as 0, no turn/tilt speed pull toward the target rate)
+
+  r3_100_dof: &r3_100_dof
+      - [ be32, 0x00856670, 0x48000858 ] # beq 0x856ec8 -> b 0x856ec8 (skip the DOF pass as when no DOF is requested)
+
+  r3_105_dof: &r3_105_dof
+      - [ be32, 0x00880568, 0x48000858 ] # beq 0x880dc0 -> b 0x880dc0 (skip the DOF pass as when no DOF is requested)
+
+  r3_100_mb: &r3_100_mb
+      - [ be32, 0x007426f8, 0x4800121c ] # beq cr1,0x743914 -> b 0x743914 (camera motion blur pass 0x7424f8: always take the game path used when a blur parameter is 0; the previous camera matrix is still saved)
+
+  r3_105_mb: &r3_105_mb
+      - [ be32, 0x0076b508, 0x4800121c ] # beq cr1,0x76c724 -> b 0x76c724 (camera motion blur pass 0x76b308: always take the game path used when a blur parameter is 0; the previous camera matrix is still saved)
+
+  r3_100_store: &r3_100_store
+      - [ be32, 0x00438264, 0x60000000 ] # bne 0x438270 -> nop (unlock check: always returns unlocked for every category)
+
+  r3_105_store: &r3_105_store
+      - [ be32, 0x0045718c, 0x60000000 ] # bne 0x457198 -> nop (unlock check: always returns unlocked for every category)
 
   R3_FPS_v100: &R3_FPS_v100
       # ==== Frame rate: no frame limiter, flip at every vblank ====
@@ -66509,15 +66527,6 @@ Anchors:
       - [ be32, 0x0038ba80, 0x60000000 ] # nop
 
 PPU-2701cf372814d59f26e771dc9394323d4f799682:
-  "Unlock FPS":
-    Games:
-      "Resistance 3":
-        BCES01118: [ 01.00 ]
-    Author: "Whatcookie, boma, digant73"
-    Notes: *R3_FPS_Notes
-    Patch Version: 1.1
-    Patch:
-      - [ load, *R3_FPS_v100 ]
   "Extended FOV":
     Games:
       "Resistance 3":
@@ -66536,6 +66545,24 @@ PPU-2701cf372814d59f26e771dc9394323d4f799682:
     Patch Version: 1.0
     Patch:
       - [ load, *r3_100_aa ]
+  "Disable Depth of Field":
+    Games:
+      "Resistance 3":
+        BCES01118: [ 01.00 ]
+    Author: "digant73"
+    Notes: *r3_dof_notes
+    Patch Version: 1.0
+    Patch:
+      - [ load, *r3_100_dof ]
+  "Disable Motion Blur":
+    Games:
+      "Resistance 3":
+        BCES01118: [ 01.00 ]
+    Author: "digant73"
+    Notes: *r3_mb_notes
+    Patch Version: 1.0
+    Patch:
+      - [ load, *r3_100_mb ]
   "Unlock All Store Items":
     Games:
       "Resistance 3":
@@ -66545,17 +66572,17 @@ PPU-2701cf372814d59f26e771dc9394323d4f799682:
     Patch Version: 1.0
     Patch:
       - [ load, *r3_100_store ]
+  "Unlock FPS":
+    Games:
+      "Resistance 3":
+        BCES01118: [ 01.00 ]
+    Author: "Whatcookie, boma, digant73"
+    Notes: *R3_FPS_Notes
+    Patch Version: 1.1
+    Patch:
+      - [ load, *R3_FPS_v100 ]
 
 PPU-cd72aa19da7e24a00802932d06460034c7d94fc6:
-  "Unlock FPS":
-    Games:
-      "Resistance 3":
-        BCES01118: [ 01.05 ]
-    Author: "Whatcookie, boma, digant73"
-    Notes: *R3_FPS_Notes
-    Patch Version: 1.1
-    Patch:
-      - [ load, *R3_FPS_v105 ]
   "Extended FOV":
     Games:
       "Resistance 3":
@@ -66565,15 +66592,6 @@ PPU-cd72aa19da7e24a00802932d06460034c7d94fc6:
     Patch Version: 1.0
     Patch:
       - [ bef32, 0x00f3668c, 0.7 ]
-  "Disable Depth of Field":
-    Games:
-      "Resistance 3":
-        BCES01118: [ 01.05 ]
-    Author: "digant73"
-    Notes:
-    Patch Version: 1.0
-    Patch:
-      - [ be32, 0x00880568, 0x48000858 ]
   "Disable Aim Assist":
     Games:
       "Resistance 3":
@@ -66583,6 +66601,24 @@ PPU-cd72aa19da7e24a00802932d06460034c7d94fc6:
     Patch Version: 1.0
     Patch:
       - [ load, *r3_105_aa ]
+  "Disable Depth of Field":
+    Games:
+      "Resistance 3":
+        BCES01118: [ 01.05 ]
+    Author: "digant73"
+    Notes: *r3_dof_notes
+    Patch Version: 1.0
+    Patch:
+      - [ load, *r3_105_dof ]
+  "Disable Motion Blur":
+    Games:
+      "Resistance 3":
+        BCES01118: [ 01.05 ]
+    Author: "digant73"
+    Notes: *r3_mb_notes
+    Patch Version: 1.0
+    Patch:
+      - [ load, *r3_105_mb ]
   "Unlock All Store Items":
     Games:
       "Resistance 3":
@@ -66592,17 +66628,17 @@ PPU-cd72aa19da7e24a00802932d06460034c7d94fc6:
     Patch Version: 1.0
     Patch:
       - [ load, *r3_105_store ]
-
-PPU-502feb2351d2b637a2704d5a50cb44bc1b781532:
   "Unlock FPS":
     Games:
       "Resistance 3":
-        BCUS98176: [ 01.00 ]
+        BCES01118: [ 01.05 ]
     Author: "Whatcookie, boma, digant73"
     Notes: *R3_FPS_Notes
     Patch Version: 1.1
     Patch:
-      - [ load, *R3_FPS_v100 ]
+      - [ load, *R3_FPS_v105 ]
+
+PPU-502feb2351d2b637a2704d5a50cb44bc1b781532:
   "Extended FOV":
     Games:
       "Resistance 3":
@@ -66621,6 +66657,24 @@ PPU-502feb2351d2b637a2704d5a50cb44bc1b781532:
     Patch Version: 1.0
     Patch:
       - [ load, *r3_100_aa ]
+  "Disable Depth of Field":
+    Games:
+      "Resistance 3":
+        BCUS98176: [ 01.00 ]
+    Author: "digant73"
+    Notes: *r3_dof_notes
+    Patch Version: 1.0
+    Patch:
+      - [ load, *r3_100_dof ]
+  "Disable Motion Blur":
+    Games:
+      "Resistance 3":
+        BCUS98176: [ 01.00 ]
+    Author: "digant73"
+    Notes: *r3_mb_notes
+    Patch Version: 1.0
+    Patch:
+      - [ load, *r3_100_mb ]
   "Unlock All Store Items":
     Games:
       "Resistance 3":
@@ -66630,17 +66684,17 @@ PPU-502feb2351d2b637a2704d5a50cb44bc1b781532:
     Patch Version: 1.0
     Patch:
       - [ load, *r3_100_store ]
-
-PPU-4aa1887bfdd285e3026e6a97d65ed617ddcf4789:
   "Unlock FPS":
     Games:
       "Resistance 3":
-        BCUS98176: [ 01.05 ]
+        BCUS98176: [ 01.00 ]
     Author: "Whatcookie, boma, digant73"
     Notes: *R3_FPS_Notes
     Patch Version: 1.1
     Patch:
-      - [ load, *R3_FPS_v105 ]
+      - [ load, *R3_FPS_v100 ]
+
+PPU-4aa1887bfdd285e3026e6a97d65ed617ddcf4789:
   "Extended FOV":
     Games:
       "Resistance 3":
@@ -66650,15 +66704,6 @@ PPU-4aa1887bfdd285e3026e6a97d65ed617ddcf4789:
     Patch Version: 1.0
     Patch:
       - [ bef32, 0x00f3668c, 0.7 ]
-  "Disable Depth of Field":
-    Games:
-      "Resistance 3":
-        BCUS98176: [ 01.05 ]
-    Author: "digant73"
-    Notes:
-    Patch Version: 1.0
-    Patch:
-      - [ be32, 0x00880568, 0x48000858 ]
   "Disable Aim Assist":
     Games:
       "Resistance 3":
@@ -66668,6 +66713,24 @@ PPU-4aa1887bfdd285e3026e6a97d65ed617ddcf4789:
     Patch Version: 1.0
     Patch:
       - [ load, *r3_105_aa ]
+  "Disable Depth of Field":
+    Games:
+      "Resistance 3":
+        BCUS98176: [ 01.05 ]
+    Author: "digant73"
+    Notes: *r3_dof_notes
+    Patch Version: 1.0
+    Patch:
+      - [ load, *r3_105_dof ]
+  "Disable Motion Blur":
+    Games:
+      "Resistance 3":
+        BCUS98176: [ 01.05 ]
+    Author: "digant73"
+    Notes: *r3_mb_notes
+    Patch Version: 1.0
+    Patch:
+      - [ load, *r3_105_mb ]
   "Unlock All Store Items":
     Games:
       "Resistance 3":
@@ -66677,6 +66740,15 @@ PPU-4aa1887bfdd285e3026e6a97d65ed617ddcf4789:
     Patch Version: 1.0
     Patch:
       - [ load, *r3_105_store ]
+  "Unlock FPS":
+    Games:
+      "Resistance 3":
+        BCUS98176: [ 01.05 ]
+    Author: "Whatcookie, boma, digant73"
+    Notes: *R3_FPS_Notes
+    Patch Version: 1.1
+    Patch:
+      - [ load, *R3_FPS_v105 ]
 
 Anchors:
   falloutNV_60fps_notes: &falloutNV_60fps_notes
@@ -68632,7 +68704,7 @@ PPU-fbb251a511c29cb38f33da72675bdf041ceadf4e:
   "Disable MLAA":
     Games: *bf3_109_title
     Author: "digant73"
-    Notes: "Disables MLAA without manually toggling the setting ingame.\nImproves performance and allows resolution scaling to work.\nDisables the SPU post anti-aliasing (Edge MLAA).\n- Sharper image without the MLAA blur\n- No MLAA SPU jobs at the end of the frame"
+    Notes: "Disables MLAA without manually toggling the setting in-game.\nImproves performance and allows resolution scaling to work.\nDisables the SPU post anti-aliasing (Edge MLAA).\n- Sharper image without the MLAA blur\n- No MLAA SPU jobs at the end of the frame"
     Patch Version: 1.0
     Patch:
       - [ be32, 0x00763bcc, 0x38600000 ]
