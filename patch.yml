@@ -66248,7 +66248,7 @@ Anchors:
     "All the items of the store menu are unlocked without spending points: cheats, skins, art, titles and videos. The save data is not changed."
 
   R3_FPS_Notes: &R3_FPS_Notes
-    "Unlocks the frame rate up to the Vblank Frequency set in RPCS3 (e.g. 120 Hz for 120 FPS), in game and in menus.\nKnown issue: above 30 FPS the Bullseye bullet trails are not visible."
+    "Unlocks the frame rate up to the Vblank Frequency set in RPCS3 (e.g. 120 Hz for 120 FPS), in game and in menus."
 
   r3_100_aa: &r3_100_aa
       - [ be32, 0x0017d83c, 0xffe0c090 ] # stfs f31,0x16dc(r31) -> fmr f31,f24 (hero look update: blend factor between the stick turn rate and the target tracking rate forced to 1.0, stick rate only)
@@ -66278,13 +66278,11 @@ Anchors:
 
   R3_FPS_v100: &R3_FPS_v100
       # ==== Frame rate: no frame limiter, flip at every vblank ====
-      - [ be32, 0x00736c60, 0xec210828 ] # fmuls f1,f1,f31 -> fsubs f1,f1,f1 (frame limiter 0x736bb0: wait time 0, so it never waits)
-      - [ be32, 0x00736cf0, 0xec210828 ] # same, second branch
+      - [ be32, 0x00736bc4, 0xefe10828 ] # fmr f31,f1 -> fsubs f31,f1,f1 (frame limiter 0x736bb0: both its wait times are multiplied by f31 = 0, so it never waits)
       - [ be32, 0x007e57fc, 0x38600001 ] # lwz r3,0x6f80(r6) -> li r3,1 (vblank handler: flip released at every vblank instead of every 2)
-      # ==== Gameplay clock: minimum frame time 1/240 s ====
-      - [ be32, 0x003e3350, 0x3ca03b88 ] # lis r5,0x3d08 -> lis r5,0x3b88 (gameplay clock minimum frame time 1/30 -> 1/240 s)
-      - [ be32, 0x007ee8e8, 0x3f711111 ] # double 1/75 -> 1/240 (clock reset 0x7ee8f0 raises the minimum frame time to this value), high word
-      - [ be32, 0x007ee8ec, 0x11111111 ] # low word
+      # ==== Gameplay clock: minimum frame time 1/480 s ====
+      - [ be32, 0x003e3350, 0x3ca03b08 ] # lis r5,0x3d08 -> lis r5,0x3b08 (gameplay clock minimum frame time 1/30 -> 1/480 s: right speed up to 480 FPS)
+      - [ be32, 0x007ee8e8, 0x3f611110 ] # double 1/75 -> 1/480 (clock reset 0x7ee8f0 raises the minimum frame time to this value): high word only, with the original low word 0xc0000000 it is 0.0020833327 s (480.0001 FPS)
       # ==== Hero walk and turn animations at any frame rate ====
       - [ be32, 0x001b11cc, 0xc3e300a4 ] # lfs f31,0xa0(r3) -> lfs f31,0xa4(r3) (hero walk update 0x1b0ec0: the velocity cut-off thresholds use the frame time instead of the time scale 1.0)
       - [ be32, 0x001b11ec, 0xc043004c ] # lfs f2,0xc(r3) -> lfs f2,0x4c(r3) (moving cut-off reads the new constant at 0x1b0eb4; 0x1b0e74 0.3 is also used elsewhere)
@@ -66294,122 +66292,110 @@ Anchors:
       # was dropped below 0.008 m per frame while moving and 0.015 m per frame from rest, the yaw change below 0.015 and
       # 0.008 rad per frame, so above 30 FPS slow walks and turns on the spot had no animation. Each threshold becomes a
       # value per second times the frame time (clock 0x12dad68 +0xa4) + 1e-6: walk 0.05 m/s (below the walk velocity
-      # cut-offs above up to 240 FPS, so every walk animates), turn 0.1 and 0.05 rad/s. Code caves in zero padding.
-      - [ bef32, 0x00daac80, 0.05 ] # walk threshold while moving, m/s (original 0.008 m per frame = 0.24 m/s at 30 FPS)
-      - [ bef32, 0x00daac84, 0.05 ] # walk threshold from rest, m/s (original 0.015 m per frame = 0.45 m/s at 30 FPS)
-      - [ bef32, 0x00daac88, 0.1 ] # turn threshold, rad/s (original 0.015 rad per frame = 0.45 rad/s at 30 FPS)
-      - [ bef32, 0x00daac8c, 0.05 ] # second turn threshold, rad/s (original 0.008 rad per frame = 0.24 rad/s at 30 FPS)
-      - [ bef32, 0x00daac90, 1e-06 ] # added to every threshold
-      - [ be32, 0x00daaca0, 0x3c8000db ] # lis r4, 0xdb
-      - [ be32, 0x00daaca4, 0xc004ac80 ] # lfs f0, -0x5380(r4) (walk threshold while moving)
-      - [ be32, 0x00daaca8, 0xc184ac90 ] # lfs f12, -0x5370(r4) (1e-6)
-      - [ be32, 0x00daacac, 0x3c80012e ] # lis r4, 0x12e
-      - [ be32, 0x00daacb0, 0xc1a4ae0c ] # lfs f13, -0x51f4(r4) (frame time)
-      - [ be32, 0x00daacb4, 0xec00637a ] # fmadds f0, f0, f13, f12 (walk threshold while moving * frame time + 1e-6)
-      - [ be32, 0x00daacb8, 0xfc1d0000 ] # fcmpu cr0, f29, f0 (frame displacement length against it)
-      - [ be32, 0x00daacbc, 0x4b3f7658 ] # b 0x1a2314 (back to the blt)
-      - [ be32, 0x00daacd0, 0x3c8000db ] # lis r4, 0xdb
-      - [ be32, 0x00daacd4, 0xc024ac84 ] # lfs f1, -0x537c(r4) (walk threshold from rest)
-      - [ be32, 0x00daacd8, 0xc184ac90 ] # lfs f12, -0x5370(r4) (1e-6)
-      - [ be32, 0x00daacdc, 0x3c80012e ] # lis r4, 0x12e
-      - [ be32, 0x00daace0, 0xc1a4ae0c ] # lfs f13, -0x51f4(r4) (frame time)
-      - [ be32, 0x00daace4, 0xec21637a ] # fmadds f1, f1, f13, f12 (walk threshold from rest * frame time + 1e-6)
-      - [ be32, 0x00daace8, 0xfc1d0800 ] # fcmpu cr0, f29, f1
-      - [ be32, 0x00daacec, 0x4b3f7654 ] # b 0x1a2340 (back to the blt)
-      - [ be32, 0x00daad00, 0x3c8000db ] # lis r4, 0xdb
-      - [ be32, 0x00daad04, 0xc064ac88 ] # lfs f3, -0x5378(r4) (turn threshold)
-      - [ be32, 0x00daad08, 0xc184ac90 ] # lfs f12, -0x5370(r4) (1e-6)
-      - [ be32, 0x00daad0c, 0x3c80012e ] # lis r4, 0x12e
-      - [ be32, 0x00daad10, 0xc1a4ae0c ] # lfs f13, -0x51f4(r4) (frame time)
-      - [ be32, 0x00daad14, 0xec63637a ] # fmadds f3, f3, f13, f12 (turn threshold * frame time + 1e-6)
-      - [ be32, 0x00daad18, 0x4b3f7754 ] # b 0x1a246c (back to the fcmpu)
-      - [ be32, 0x00daad30, 0x3c8000db ] # lis r4, 0xdb
-      - [ be32, 0x00daad34, 0xc004ac8c ] # lfs f0, -0x5374(r4) (second turn threshold)
-      - [ be32, 0x00daad38, 0xc184ac90 ] # lfs f12, -0x5370(r4) (1e-6)
-      - [ be32, 0x00daad3c, 0x3c80012e ] # lis r4, 0x12e
-      - [ be32, 0x00daad40, 0xc1a4ae0c ] # lfs f13, -0x51f4(r4) (frame time)
-      - [ be32, 0x00daad44, 0xec00637a ] # fmadds f0, f0, f13, f12 (second turn threshold * frame time + 1e-6)
-      - [ be32, 0x00daad48, 0xfc020000 ] # fcmpu cr0, f2, f0 (replaces fcmpu f2,f31)
-      - [ be32, 0x00daad4c, 0x4b3f7744 ] # b 0x1a2490 (back to the cror)
-      - [ be32, 0x001a230c, 0x48c08994 ] # b 0xdaaca0 (lfs f31,0(r3) (0x1a2288: frame displacement dropped below 0.008 m per frame while moving; f31 was read only here and at 0x1a248c, both replaced))
-      - [ be32, 0x001a2310, 0x60000000 ] # nop  (fcmpu f29,f31 moved to the code cave)
-      - [ be32, 0x001a2338, 0x48c08998 ] # b 0xdaacd0 (lfs f1,8(r3) (below 0.015 m per frame from rest))
-      - [ be32, 0x001a233c, 0x60000000 ] # nop  (fcmpu f29,f1 moved to the code cave)
-      - [ be32, 0x001a2468, 0x48c08898 ] # b 0xdaad00 (lfs f3,8(r3) (turn: yaw change per frame +0x180 dropped below 0.015 rad per frame))
-      - [ be32, 0x001a248c, 0x48c088a4 ] # b 0xdaad30 (fcmpu f2,f31 (0.008 rad per frame))
+      # cut-offs above up to 240 FPS, so every walk animates; at 480 FPS only walks below 0.05 m/s do not), turn 0.1 and 0.05 rad/s. The walk threshold is computed
+      # into f31 in place (constants from the game TOC r2), the other thresholds are derived from f31.
+      - [ be32, 0x001a22dc, 0xc023ae0c ] # addic r4,r3 -> lfs f1, -0x51f4(r3) (frame time, read by the game 3 words below)
+      - [ be32, 0x001a22e8, 0xffe00890 ] # lfs f1,0xa4(r4) -> fmr f31, f1 (kept across the two calls)
+      - [ be32, 0x001a2300, 0xc1828ddc ] # lis r3 -> lfs f12, -0x7224(r2) (TOC 0xf02ae4 = 1e-6)
+      - [ be32, 0x001a2304, 0xc1a29048 ] # addi r3,r3 -> lfs f13, -0x6fb8(r2) (TOC 0xf02d50 = 0.05: walk threshold, m/s)
+      - [ be32, 0x001a230c, 0xefff637a ] # lfs f31,0(r3) (0.008 m per frame while moving) -> fmadds f31, f31, f13, f12 (walk threshold * frame time + 1e-6); f31 is written only here in 0x1a2288 and is read 1 word, 11 words and 87 words below, and by fcmpu f2,f31 at 0x1a248c (0.008 rad per frame: second turn threshold, now 0.05 rad/s)
+      - [ be32, 0x001a2338, 0xfc20f890 ] # lfs f1,8(r3) -> fmr f1,f31 (0.015 m per frame from rest: walk threshold from rest, now 0.05 m/s like while moving)
+      - [ be32, 0x001a2468, 0xec7ff82a ] # lfs f3,8(r3) -> fadds f3,f31,f31 (turn: yaw change per frame +0x180 against 0.015 rad per frame, now 0.1 rad/s)
+      # ==== Animation blend chains above 30 FPS ====
+      # Each animation instance has 32 blend slots (table +0x1d0, count +0x2f0). A blend advances by frame time /
+      # duration, but only the newest one completes and frees the older branch. An NPC hit reaction (0.2 s blend),
+      # started again before 0.2 s (seen during the Widowmaker escape), chained 15 blends; at 32 the slot allocation
+      # 0x6d8c2c got none and wrote to address 0x8c (crash at 0x6d8c98). In the play with blend function 0x6d4e58, with
+      # 24 or more blends in the instance and a blend longer than 0.05 s, the game's own path for a play without blend
+      # is taken: it frees the current blend tree and plays the animation again with a 0.05 s blend (0x1b059c).
+      # The check is written over instructions of the same function that never run or have a copy: 0x6d4f18 (the animation is
+      # never 0 there, tested at 0x6d4e7c) and 0x6d4f24 (same three instructions at 0x6d5288).
+      - [ be32, 0x006d4eac, 0x418203dc ] # beq 0x6d4f24 -> beq 0x6d5288 (same code: returns no animation)
+      - [ be32, 0x006d4ec0, 0x41810058 ] # bgt 0x6d4f30 -> bgt 0x6d4f18 (blend time above 0.0)
+      - [ be32, 0x006d4f18, 0x899e02f0 ] # lbz r12, 0x2f0(r30) (r30 = animation instance, blend count)
+      - [ be32, 0x006d4f1c, 0x280c0018 ] # cmplwi r12, 24
+      - [ be32, 0x006d4f20, 0x41800010 ] # blt 0x6d4f30 (play with blend)
+      - [ be32, 0x006d4f24, 0xc0030004 ] # lfs f0, 4(r3) (r3 = 0x1b0598 from the game code: 0.05)
+      - [ be32, 0x006d4f28, 0xfc1f0000 ] # fcmpu f31, f0 (the second play below has a 0.05 s blend: never repeated)
+      - [ be32, 0x006d4f2c, 0x4181ff98 ] # bgt 0x6d4ec4 (play without blend), else the play with blend follows
+      # ==== Lift from the ground above 30 FPS ====
+      # The character move function 0x16bff0 moves the hero capsule and sets the velocity hero+0x120 (copied to +0xf0)
+      # to displacement / frame time. When the hero runs into a ledge lower than the step height (seen on the debris of
+      # the Widowmaker escape), the ground probe finds the ground 0.4..0.65 m above the feet (hero+0x90) and the
+      # collision pushes the capsule up about 0.15 m in one frame: that speed is 4.5 m/s at 30 FPS but 15 m/s at
+      # 120 FPS, enough to throw the hero about 5 m up. While the hero is on the ground (frames in the air hero+0x9e = 0)
+      # with the ground more than 0.05 m above the feet in the previous frame, an upward speed is the one of the same
+      # displacement at 30 FPS (min(vy, vy * frame time * 30): no change at 30 FPS or less).
+      - [ be32, 0x00daadb0, 0xc04102b4 ] # lfs f2, 0x2b4(r1) (replaced instruction: vy = displacement / frame time)
+      - [ be32, 0x00daadb4, 0xa193009e ] # lhz r12, 0x9e(r19) (r19 = hero, frames in the air)
+      - [ be32, 0x00daadb8, 0x2c0c0000 ] # cmpwi r12, 0
+      - [ be32, 0x00daadbc, 0x4082002c ] # bne 0xdaade8
+      - [ be32, 0x00daadc0, 0xa9930090 ] # lha r12, 0x90(r19) (high half of the float: ground height above the feet, previous frame)
+      - [ be32, 0x00daadc4, 0x2c0c3d4c ] # cmpwi r12, 0x3d4c (0.05 = 0x3d4ccccd)
+      - [ be32, 0x00daadc8, 0x40810020 ] # ble 0xdaade8
+      - [ be32, 0x00daadcc, 0xc1bf0004 ] # lfs f13, 4(r31) (r31 = clock 0x12dad68 +0xa0 from the game code at 0x16cebc: frame time)
+      - [ be32, 0x00daadd0, 0xc182aab8 ] # lfs f12, -0x5548(r2) (TOC 0xf047c0 = 30.0)
+      - [ be32, 0x00daadd4, 0xedad0332 ] # fmuls f13, f13, f12 (frame time * 30)
+      - [ be32, 0x00daadd8, 0xec020372 ] # fmuls f0, f2, f13 (t = vy * frame time * 30 = displacement * 30)
+      - [ be32, 0x00daaddc, 0xeda01028 ] # fsubs f13, f0, f2 (t - vy)
+      - [ be32, 0x00daade0, 0xfdad00ae ] # fsel f13, f13, f2, f0 (min(t, vy): no change at 30 FPS or less, frame time * 30 >= 1)
+      - [ be32, 0x00daade4, 0xfc42136e ] # fsel f2, f2, f13, f2 (only an upward vy)
+      - [ be32, 0x00daade8, 0x4b3c20f8 ] # b 0x16cee0
+      - [ be32, 0x0016cedc, 0x48c3ded4 ] # b 0xdaadb0 (lfs f2, 0x2b4(r1): vertical velocity of the move)
       # ==== Menus: D-pad auto-repeat timed in seconds ====
-      - [ be32, 0x003764b0, 0x38600340 ] # li r3,0x1a -> li r3,0x340 (reset value of the 4th D-pad hold counter, see below)
-      - [ be32, 0x003761f0, 0x807d0058 ] # lwz r3, 0x58(r29) (UI pad update 0x375ea0, D-pad auto-repeat of the menus: the hold counters count time in 1/960 s units instead of frames)
-      - [ be32, 0x003761f4, 0xc1a28fd4 ] # lfs f13, -0x702c(r2) (TOC 0xf02cdc = 960.0)
-      - [ be32, 0x003761f8, 0xedbf0372 ] # fmuls f13, f31, f13 (f31 = real frame time, clock +0x14)
-      - [ be32, 0x003761fc, 0xfda0681c ] # fctiw f13, f13
-      - [ be32, 0x00376200, 0xd9a10308 ] # stfd f13, 0x308(r1)
-      - [ be32, 0x00376204, 0x8161030c ] # lwz r11, 0x30c(r1) (r11 = frame time in 1/960 s)
-      - [ be32, 0x00376208, 0x80a40008 ] # lwz r5, 8(r4)
-      - [ be32, 0x0037620c, 0x7ca55a14 ] # add r5, r5, r11
-      - [ be32, 0x00376210, 0x546604e7 ] # rlwinm. r6, r3, 0, 0x13, 0x13
-      - [ be32, 0x00376214, 0x40820008 ] # bne 0x37621c
-      - [ be32, 0x00376218, 0x38a00000 ] # li r5, 0
-      - [ be32, 0x0037621c, 0x90a40008 ] # stw r5, 8(r4)
-      - [ be32, 0x00376220, 0x2c0503c0 ] # cmpwi r5, 0x3c0 (960 = 30 frames at 30 FPS: first repeat after 1 s, as before)
-      - [ be32, 0x00376224, 0x41800014 ] # blt 0x376238
-      - [ be32, 0x00376228, 0x80dd0050 ] # lwz r6, 0x50(r29)
-      - [ be32, 0x0037622c, 0x60c61000 ] # ori r6, r6, 0x1000
-      - [ be32, 0x00376230, 0x90dd0050 ] # stw r6, 0x50(r29)
-      - [ be32, 0x00376234, 0x38a00340 ] # li r5, 0x340 (832 = 26 frames at 30 FPS: next repeat every 4/30 s, as before)
-      - [ be32, 0x00376238, 0x90a40008 ] # stw r5, 8(r4)
-      - [ be32, 0x0037623c, 0x80a4000c ] # lwz r5, 0xc(r4)
-      - [ be32, 0x00376240, 0x7ca55a14 ] # add r5, r5, r11
-      - [ be32, 0x00376244, 0x54660463 ] # rlwinm. r6, r3, 0, 0x11, 0x11
-      - [ be32, 0x00376248, 0x40820008 ] # bne 0x376250
-      - [ be32, 0x0037624c, 0x38a00000 ] # li r5, 0
-      - [ be32, 0x00376250, 0x90a4000c ] # stw r5, 0xc(r4)
-      - [ be32, 0x00376254, 0x2c0503c0 ] # cmpwi r5, 0x3c0
-      - [ be32, 0x00376258, 0x41800014 ] # blt 0x37626c
-      - [ be32, 0x0037625c, 0x80dd0050 ] # lwz r6, 0x50(r29)
-      - [ be32, 0x00376260, 0x60c64000 ] # ori r6, r6, 0x4000
-      - [ be32, 0x00376264, 0x90dd0050 ] # stw r6, 0x50(r29)
-      - [ be32, 0x00376268, 0x38a00340 ] # li r5, 0x340
-      - [ be32, 0x0037626c, 0x90a4000c ] # stw r5, 0xc(r4)
-      - [ be32, 0x00376270, 0x80a40010 ] # lwz r5, 0x10(r4)
-      - [ be32, 0x00376274, 0x7ca55a14 ] # add r5, r5, r11
-      - [ be32, 0x00376278, 0x54660421 ] # rlwinm. r6, r3, 0, 0x10, 0x10
-      - [ be32, 0x0037627c, 0x40820008 ] # bne 0x376284
-      - [ be32, 0x00376280, 0x38a00000 ] # li r5, 0
-      - [ be32, 0x00376284, 0x90a40010 ] # stw r5, 0x10(r4)
-      - [ be32, 0x00376288, 0x2c0503c0 ] # cmpwi r5, 0x3c0
-      - [ be32, 0x0037628c, 0x41800014 ] # blt 0x3762a0
-      - [ be32, 0x00376290, 0x80dd0050 ] # lwz r6, 0x50(r29)
-      - [ be32, 0x00376294, 0x60c68000 ] # ori r6, r6, 0x8000
-      - [ be32, 0x00376298, 0x90dd0050 ] # stw r6, 0x50(r29)
-      - [ be32, 0x0037629c, 0x38a00340 ] # li r5, 0x340
-      - [ be32, 0x003762a0, 0x90a40010 ] # stw r5, 0x10(r4)
-      - [ be32, 0x003762a4, 0x80a40014 ] # lwz r5, 0x14(r4)
-      - [ be32, 0x003762a8, 0x7ca55a14 ] # add r5, r5, r11
-      - [ be32, 0x003762ac, 0x546604a5 ] # rlwinm. r6, r3, 0, 0x12, 0x12
-      - [ be32, 0x003762b0, 0x40820008 ] # bne 0x3762b8
-      - [ be32, 0x003762b4, 0x38a00000 ] # li r5, 0
-      - [ be32, 0x003762b8, 0x90a40014 ] # stw r5, 0x14(r4)
-      - [ be32, 0x003762bc, 0x2c8503c0 ] # cmpwi cr1, r5, 0x3c0 (cr1 is tested at 0x3762e4, handler 0x3764ac)
-      - [ be32, 0x003762c0, 0x60000000 ] # nop
-      - [ be32, 0x003762c4, 0x60000000 ] # nop
-      - [ be32, 0x003762c8, 0x60000000 ] # nop
-      - [ be32, 0x003762cc, 0x60000000 ] # nop
-      - [ be32, 0x003762d0, 0x60000000 ] # nop
-      - [ be32, 0x003762d4, 0x60000000 ] # nop
-      - [ be32, 0x003762d8, 0x60000000 ] # nop
-      - [ be32, 0x003762dc, 0x60000000 ] # nop
-      - [ be32, 0x003762e0, 0x60000000 ] # nop
+      # UI pad update 0x375ea0, D-pad auto-repeat of the menus: from 0x3761f4 (after the game's lwz r3, 0x58(r29)) the
+      # hold counters (floats) count time in 1/30 s units instead of frames.
+      - [ be32, 0x003761f4, 0xc1a2aab8 ] # lfs f13, -0x5548(r2) (TOC 0xf047c0 = 30.0)
+      - [ be32, 0x003761f8, 0xc1828aa4 ] # lfs f12, -0x755c(r2) (TOC 0xf027ac = 4.0)
+      - [ be32, 0x003761fc, 0xed7f0372 ] # fmuls f11, f31, f13 (f31 = real frame time, clock +0x14: f11 = frame time in 1/30 s)
+      - [ be32, 0x00376200, 0x819d0050 ] # lwz r12, 0x50(r29) (repeat flags, stored once after the loop)
+      - [ be32, 0x00376204, 0x38e05764 ] # li r7, 0x5764 (button bit - 8 of each counter, 4 bits each: 12, 14, 15, 13; 0 ends the loop)
+      - [ be32, 0x00376208, 0x39200100 ] # li r9, 0x100
+      - [ be32, 0x0037620c, 0x39440004 ] # addi r10, r4, 4 (hold counters at r4 +8, +0xc, +0x10, +0x14)
+      - [ be32, 0x00376210, 0xc54a0004 ] # lfsu f10, 4(r10) (hold counter)
+      - [ be32, 0x00376214, 0xed4a582a ] # fadds f10, f10, f11
+      - [ be32, 0x00376218, 0x54e8073e ] # clrlwi r8, r7, 28
+      - [ be32, 0x0037621c, 0x7d284030 ] # slw r8, r9, r8 (button bit, also its repeat flag)
+      - [ be32, 0x00376220, 0x7c664039 ] # and. r6, r3, r8 (button held)
+      - [ be32, 0x00376224, 0x40820008 ] # bne 0x37622c
+      - [ be32, 0x00376228, 0xed4a5028 ] # fsubs f10, f10, f10 (button released: counter 0)
+      - [ be32, 0x0037622c, 0xfc0a6800 ] # fcmpu f10, f13 (30 frames at 30 FPS: first repeat after 1 s, as before)
+      - [ be32, 0x00376230, 0x4180000c ] # blt 0x37623c
+      - [ be32, 0x00376234, 0x7d8c4378 ] # or r12, r12, r8 (repeat)
+      - [ be32, 0x00376238, 0xed4d6028 ] # fsubs f10, f13, f12 (26 frames at 30 FPS: next repeat every 4/30 s, as before)
+      - [ be32, 0x0037623c, 0xd14a0000 ] # stfs f10, 0(r10)
+      - [ be32, 0x00376240, 0x54e7e13f ] # srwi. r7, r7, 4
+      - [ be32, 0x00376244, 0x4082ffcc ] # bne 0x376210 (next counter)
+      - [ be32, 0x00376248, 0x919d0050 ] # stw r12, 0x50(r29) (repeat flags)
+      - [ be32, 0x0037624c, 0x4800009c ] # b 0x3762e8 (skips the rest of the original counter code and the 4th counter handler)
+      # ==== Bullseye shots at any frame rate ====
+      # The time step getter 0xba9720 of BullseyeShot (vtable 0xd5a850, hero base weapon and enemies) and BullseyeV2Shot
+      # (vtable 0xd5aaa0, hero upgraded weapon) returns a fixed 1/30 s. It now returns the frame time of the base shot class
+      # getter 0x417afc (clock 0x12dad68 +0xa4) and, at the first update of a shot, 1.2e-38 (0 in practice): above 30 FPS the
+      # trail starts at the shot position after its first update, one step past the origin (far from the gun); with no move
+      # at the first update it starts at the origin. Shot +0x38 holds a small integer (an ID) until the first move turns it
+      # into the travelled distance; the first update stores 0x00800000 there (1.2e-38, the smallest normal float, also the
+      # returned time step), so the test is true only once.
+      # BullseyeTrajectoryTracerShot (line toward a tagged target, own getter 0xba9748) needs the fixed 1/30 s: its whole
+      # flight is simulated inside one frame in 12 updates at most (40 units). Shorter steps end before the target and the
+      # line is drawn with opacity 0.1 instead of 0.8.
+      - [ be32, 0x00daacc0, 0x80830038 ] # lwz r4, 0x38(r3) (shot ID until the first move, then travelled distance)
+      - [ be32, 0x00daacc4, 0x3ca00080 ] # lis r5, 0x80
+      - [ be32, 0x00daacc8, 0x7c042840 ] # cmplw r4, r5
+      - [ be32, 0x00daaccc, 0x41800008 ] # blt 0xdaacd4 (first update)
+      - [ be32, 0x00daacd0, 0x4b66ce2c ] # b 0x417afc (frame time)
+      - [ be32, 0x00daacd4, 0x90a30038 ] # stw r5, 0x38(r3)
+      - [ be32, 0x00daacd8, 0xc0230038 ] # lfs f1, 0x38(r3) (time step 1.2e-38)
+      - [ be32, 0x00daacdc, 0x4e800020 ] # blr
+      - [ be32, 0x00ba9720, 0x482015a0 ] # lis r3,0xbb -> b 0xdaacc0 (Bullseye shot time step)
 
   R3_FPS_v105: &R3_FPS_v105
       # ==== Frame rate: no frame limiter, flip at every vblank ====
-      - [ be32, 0x0075fa70, 0xec210828 ] # fmuls f1,f1,f31 -> fsubs f1,f1,f1 (frame limiter 0x75f9c0: wait time 0, so it never waits)
-      - [ be32, 0x0075fb00, 0xec210828 ] # same, second branch
+      - [ be32, 0x0075f9d4, 0xefe10828 ] # fmr f31,f1 -> fsubs f31,f1,f1 (frame limiter 0x75f9c0: both its wait times are multiplied by f31 = 0, so it never waits)
       - [ be32, 0x0080ea8c, 0x38600001 ] # lwz r3,0x3800(r6) -> li r3,1 (vblank handler: flip released at every vblank instead of every 2)
-      # ==== Gameplay clock: minimum frame time 1/240 s ====
-      - [ be32, 0x003ffd98, 0x3ca03b88 ] # lis r5,0x3d08 -> lis r5,0x3b88 (gameplay clock minimum frame time 1/30 -> 1/240 s)
-      - [ be32, 0x00817b68, 0x3f711111 ] # double 1/75 -> 1/240 (clock reset 0x817b70 raises the minimum frame time to this value), high word
-      - [ be32, 0x00817b6c, 0x11111111 ] # low word
+      # ==== Gameplay clock: minimum frame time 1/480 s ====
+      - [ be32, 0x003ffd98, 0x3ca03b08 ] # lis r5,0x3d08 -> lis r5,0x3b08 (gameplay clock minimum frame time 1/30 -> 1/480 s: right speed up to 480 FPS)
+      - [ be32, 0x00817b68, 0x3f611110 ] # double 1/75 -> 1/480 (clock reset 0x817b70 raises the minimum frame time to this value): high word only, with the original low word 0xc0000000 it is 0.0020833327 s (480.0001 FPS)
       # ==== Hero walk and turn animations at any frame rate ====
       - [ be32, 0x001b8ac4, 0xc3e300a4 ] # lfs f31,0xa0(r3) -> lfs f31,0xa4(r3) (hero walk update 0x1b87b8: the velocity cut-off thresholds use the frame time instead of the time scale 1.0)
       - [ be32, 0x001b8ae4, 0xc043004c ] # lfs f2,0xc(r3) -> lfs f2,0x4c(r3) (moving cut-off reads the new constant at 0x1b87ac; 0x1b876c 0.3 is also used at 0x1b8f64)
@@ -66419,112 +66405,103 @@ Anchors:
       # was dropped below 0.008 m per frame while moving and 0.015 m per frame from rest, the yaw change below 0.015 and
       # 0.008 rad per frame, so above 30 FPS slow walks and turns on the spot had no animation. Each threshold becomes a
       # value per second times the frame time (clock 0x13175e8 +0xa4) + 1e-6: walk 0.05 m/s (below the walk velocity
-      # cut-offs above up to 240 FPS, so every walk animates), turn 0.1 and 0.05 rad/s. Code caves in zero padding.
-      - [ bef32, 0x00dd8000, 0.05 ] # walk threshold while moving, m/s (original 0.008 m per frame = 0.24 m/s at 30 FPS)
-      - [ bef32, 0x00dd8004, 0.05 ] # walk threshold from rest, m/s (original 0.015 m per frame = 0.45 m/s at 30 FPS)
-      - [ bef32, 0x00dd8008, 0.1 ] # turn threshold, rad/s (original 0.015 rad per frame = 0.45 rad/s at 30 FPS)
-      - [ bef32, 0x00dd800c, 0.05 ] # second turn threshold, rad/s (original 0.008 rad per frame = 0.24 rad/s at 30 FPS)
-      - [ bef32, 0x00dd8010, 1e-06 ] # added to every threshold
-      - [ be32, 0x00dd8020, 0x3c8000de ] # lis r4, 0xde
-      - [ be32, 0x00dd8024, 0xc0048000 ] # lfs f0, -0x8000(r4) (walk threshold while moving)
-      - [ be32, 0x00dd8028, 0xc1848010 ] # lfs f12, -0x7ff0(r4) (1e-6)
-      - [ be32, 0x00dd802c, 0x3c800131 ] # lis r4, 0x131
-      - [ be32, 0x00dd8030, 0xc1a4768c ] # lfs f13, 0x768c(r4) (frame time)
-      - [ be32, 0x00dd8034, 0xec00637a ] # fmadds f0, f0, f13, f12 (walk threshold while moving * frame time + 1e-6)
-      - [ be32, 0x00dd8038, 0xfc1d0000 ] # fcmpu cr0, f29, f0 (frame displacement length against it)
-      - [ be32, 0x00dd803c, 0x4b3d1a48 ] # b 0x1a9a84 (back to the blt)
-      - [ be32, 0x00dd8050, 0x3c8000de ] # lis r4, 0xde
-      - [ be32, 0x00dd8054, 0xc0248004 ] # lfs f1, -0x7ffc(r4) (walk threshold from rest)
-      - [ be32, 0x00dd8058, 0xc1848010 ] # lfs f12, -0x7ff0(r4) (1e-6)
-      - [ be32, 0x00dd805c, 0x3c800131 ] # lis r4, 0x131
-      - [ be32, 0x00dd8060, 0xc1a4768c ] # lfs f13, 0x768c(r4) (frame time)
-      - [ be32, 0x00dd8064, 0xec21637a ] # fmadds f1, f1, f13, f12 (walk threshold from rest * frame time + 1e-6)
-      - [ be32, 0x00dd8068, 0xfc1d0800 ] # fcmpu cr0, f29, f1
-      - [ be32, 0x00dd806c, 0x4b3d1a44 ] # b 0x1a9ab0 (back to the blt)
-      - [ be32, 0x00dd8080, 0x3c8000de ] # lis r4, 0xde
-      - [ be32, 0x00dd8084, 0xc0648008 ] # lfs f3, -0x7ff8(r4) (turn threshold)
-      - [ be32, 0x00dd8088, 0xc1848010 ] # lfs f12, -0x7ff0(r4) (1e-6)
-      - [ be32, 0x00dd808c, 0x3c800131 ] # lis r4, 0x131
-      - [ be32, 0x00dd8090, 0xc1a4768c ] # lfs f13, 0x768c(r4) (frame time)
-      - [ be32, 0x00dd8094, 0xec63637a ] # fmadds f3, f3, f13, f12 (turn threshold * frame time + 1e-6)
-      - [ be32, 0x00dd8098, 0x4b3d1b44 ] # b 0x1a9bdc (back to the fcmpu)
-      - [ be32, 0x00dd80b0, 0x3c8000de ] # lis r4, 0xde
-      - [ be32, 0x00dd80b4, 0xc004800c ] # lfs f0, -0x7ff4(r4) (second turn threshold)
-      - [ be32, 0x00dd80b8, 0xc1848010 ] # lfs f12, -0x7ff0(r4) (1e-6)
-      - [ be32, 0x00dd80bc, 0x3c800131 ] # lis r4, 0x131
-      - [ be32, 0x00dd80c0, 0xc1a4768c ] # lfs f13, 0x768c(r4) (frame time)
-      - [ be32, 0x00dd80c4, 0xec00637a ] # fmadds f0, f0, f13, f12 (second turn threshold * frame time + 1e-6)
-      - [ be32, 0x00dd80c8, 0xfc020000 ] # fcmpu cr0, f2, f0 (replaces fcmpu f2,f31)
-      - [ be32, 0x00dd80cc, 0x4b3d1b34 ] # b 0x1a9c00 (back to the cror)
-      - [ be32, 0x001a9a7c, 0x48c2e5a4 ] # b 0xdd8020 (lfs f31,0(r3) (0x1a99f8: frame displacement dropped below 0.008 m per frame while moving; f31 was read only here and at 0x1a9bfc, both replaced))
-      - [ be32, 0x001a9a80, 0x60000000 ] # nop  (fcmpu f29,f31 moved to the code cave)
-      - [ be32, 0x001a9aa8, 0x48c2e5a8 ] # b 0xdd8050 (lfs f1,8(r3) (below 0.015 m per frame from rest))
-      - [ be32, 0x001a9aac, 0x60000000 ] # nop  (fcmpu f29,f1 moved to the code cave)
-      - [ be32, 0x001a9bd8, 0x48c2e4a8 ] # b 0xdd8080 (lfs f3,8(r3) (turn: yaw change per frame +0x180 dropped below 0.015 rad per frame))
-      - [ be32, 0x001a9bfc, 0x48c2e4b4 ] # b 0xdd80b0 (fcmpu f2,f31 (0.008 rad per frame))
+      # cut-offs above up to 240 FPS, so every walk animates; at 480 FPS only walks below 0.05 m/s do not), turn 0.1 and 0.05 rad/s. The walk threshold is computed
+      # into f31 in place (constants from the game TOC r2), the other thresholds are derived from f31.
+      - [ be32, 0x001a9a4c, 0xc023768c ] # addic r4,r3 -> lfs f1, 0x768c(r3) (frame time, read by the game 3 words below)
+      - [ be32, 0x001a9a58, 0xffe00890 ] # lfs f1,0xa4(r4) -> fmr f31, f1 (kept across the two calls)
+      - [ be32, 0x001a9a70, 0xc1828de4 ] # lis r3 -> lfs f12, -0x721c(r2) (TOC 0xf3310c = 1e-6)
+      - [ be32, 0x001a9a74, 0xc1a29050 ] # addi r3,r3 -> lfs f13, -0x6fb0(r2) (TOC 0xf33378 = 0.05: walk threshold, m/s)
+      - [ be32, 0x001a9a7c, 0xefff637a ] # lfs f31,0(r3) (0.008 m per frame while moving) -> fmadds f31, f31, f13, f12 (walk threshold * frame time + 1e-6); f31 is written only here in 0x1a99f8 and is read 1 word, 11 words and 87 words below, and by fcmpu f2,f31 at 0x1a9bfc (0.008 rad per frame: second turn threshold, now 0.05 rad/s)
+      - [ be32, 0x001a9aa8, 0xfc20f890 ] # lfs f1,8(r3) -> fmr f1,f31 (0.015 m per frame from rest: walk threshold from rest, now 0.05 m/s like while moving)
+      - [ be32, 0x001a9bd8, 0xec7ff82a ] # lfs f3,8(r3) -> fadds f3,f31,f31 (turn: yaw change per frame +0x180 against 0.015 rad per frame, now 0.1 rad/s)
+      # ==== Animation blend chains above 30 FPS ====
+      # Each animation instance has 32 blend slots (table +0x1d0, count +0x2f0). A blend advances by frame time /
+      # duration, but only the newest one completes and frees the older branch. An NPC hit reaction (AI reaction
+      # 0x58a840 -> 0x5a02d8, 0.2 s blend), started again before 0.2 s (seen during the Widowmaker escape), chained
+      # 15 blends; at 32 the slot allocation 0x701470 got none and wrote to address 0x8c (crash at 0x7014dc). In the
+      # play with blend function 0x6fd588, with 24 or more blends in the instance and a blend longer than 0.05 s, the
+      # game's own path for a play without blend is taken: it frees the current blend tree and plays the animation
+      # again with a 0.05 s blend (0x1b7e94).
+      # The check is written over instructions of the same function that never run or have a copy: 0x6fd648 (the animation is
+      # never 0 there, tested at 0x6fd5ac) and 0x6fd654 (same three instructions at 0x6fd9b8).
+      - [ be32, 0x006fd5dc, 0x418203dc ] # beq 0x6fd654 -> beq 0x6fd9b8 (same code: returns no animation)
+      - [ be32, 0x006fd5f0, 0x41810058 ] # bgt 0x6fd660 -> bgt 0x6fd648 (blend time above 0.0)
+      - [ be32, 0x006fd648, 0x899e02f0 ] # lbz r12, 0x2f0(r30) (r30 = animation instance, blend count)
+      - [ be32, 0x006fd64c, 0x280c0018 ] # cmplwi r12, 24
+      - [ be32, 0x006fd650, 0x41800010 ] # blt 0x6fd660 (play with blend)
+      - [ be32, 0x006fd654, 0xc0030004 ] # lfs f0, 4(r3) (r3 = 0x1b7e90 from the game code: 0.05)
+      - [ be32, 0x006fd658, 0xfc1f0000 ] # fcmpu f31, f0 (the second play below has a 0.05 s blend: never repeated)
+      - [ be32, 0x006fd65c, 0x4181ff98 ] # bgt 0x6fd5f4 (play without blend), else the play with blend follows
+      # ==== Lift from the ground above 30 FPS ====
+      # The character move function 0x172318 moves the hero capsule and sets the velocity hero+0x120 (copied to +0xf0)
+      # to displacement / frame time. When the hero runs into a ledge lower than the step height (seen on the debris of
+      # the Widowmaker escape), the ground probe finds the ground 0.4..0.65 m above the feet (hero+0x90) and the
+      # collision pushes the capsule up about 0.15 m in one frame: that speed is 4.5 m/s at 30 FPS but 15 m/s at
+      # 120 FPS, enough to throw the hero about 5 m up. While the hero is on the ground (frames in the air hero+0x9e = 0)
+      # with the ground more than 0.05 m above the feet in the previous frame, an upward speed is the one of the same
+      # displacement at 30 FPS (min(vy, vy * frame time * 30): no change at 30 FPS or less).
+      - [ be32, 0x00dd8130, 0xc04102b4 ] # lfs f2, 0x2b4(r1) (replaced instruction: vy = displacement / frame time)
+      - [ be32, 0x00dd8134, 0xa193009e ] # lhz r12, 0x9e(r19) (r19 = hero, frames in the air)
+      - [ be32, 0x00dd8138, 0x2c0c0000 ] # cmpwi r12, 0
+      - [ be32, 0x00dd813c, 0x4082002c ] # bne 0xdd8168
+      - [ be32, 0x00dd8140, 0xa9930090 ] # lha r12, 0x90(r19) (high half of the float: ground height above the feet, previous frame)
+      - [ be32, 0x00dd8144, 0x2c0c3d4c ] # cmpwi r12, 0x3d4c (0.05 = 0x3d4ccccd)
+      - [ be32, 0x00dd8148, 0x40810020 ] # ble 0xdd8168
+      - [ be32, 0x00dd814c, 0xc1bf0004 ] # lfs f13, 4(r31) (r31 = clock 0x13175e8 +0xa0 from the game code at 0x1731e4: frame time)
+      - [ be32, 0x00dd8150, 0xc182aa9c ] # lfs f12, -0x5564(r2) (TOC 0xf34dc4 = 30.0)
+      - [ be32, 0x00dd8154, 0xedad0332 ] # fmuls f13, f13, f12 (frame time * 30)
+      - [ be32, 0x00dd8158, 0xec020372 ] # fmuls f0, f2, f13 (t = vy * frame time * 30 = displacement * 30)
+      - [ be32, 0x00dd815c, 0xeda01028 ] # fsubs f13, f0, f2 (t - vy)
+      - [ be32, 0x00dd8160, 0xfdad00ae ] # fsel f13, f13, f2, f0 (min(t, vy): no change at 30 FPS or less, frame time * 30 >= 1)
+      - [ be32, 0x00dd8164, 0xfc42136e ] # fsel f2, f2, f13, f2 (only an upward vy)
+      - [ be32, 0x00dd8168, 0x4b39b0a0 ] # b 0x173208
+      - [ be32, 0x00173204, 0x48c64f2c ] # b 0xdd8130 (lfs f2, 0x2b4(r1): vertical velocity of the move)
       # ==== Menus: D-pad auto-repeat timed in seconds ====
-      - [ be32, 0x0038bc50, 0x38600340 ] # li r3,0x1a -> li r3,0x340 (reset value of the 4th D-pad hold counter, see below)
-      - [ be32, 0x0038b990, 0x807d0058 ] # lwz r3, 0x58(r29) (UI pad update 0x38b570, D-pad auto-repeat of the menus: the hold counters count time in 1/960 s units instead of frames)
-      - [ be32, 0x0038b994, 0xc1a28fdc ] # lfs f13, -0x7024(r2) (TOC 0xf33304 = 960.0)
-      - [ be32, 0x0038b998, 0xedbf0372 ] # fmuls f13, f31, f13 (f31 = real frame time, clock +0x14)
-      - [ be32, 0x0038b99c, 0xfda0681c ] # fctiw f13, f13
-      - [ be32, 0x0038b9a0, 0xd9a10308 ] # stfd f13, 0x308(r1)
-      - [ be32, 0x0038b9a4, 0x8161030c ] # lwz r11, 0x30c(r1) (r11 = frame time in 1/960 s)
-      - [ be32, 0x0038b9a8, 0x80a40008 ] # lwz r5, 8(r4)
-      - [ be32, 0x0038b9ac, 0x7ca55a14 ] # add r5, r5, r11
-      - [ be32, 0x0038b9b0, 0x546604e7 ] # rlwinm. r6, r3, 0, 0x13, 0x13
-      - [ be32, 0x0038b9b4, 0x40820008 ] # bne 0x38b9bc
-      - [ be32, 0x0038b9b8, 0x38a00000 ] # li r5, 0
-      - [ be32, 0x0038b9bc, 0x90a40008 ] # stw r5, 8(r4)
-      - [ be32, 0x0038b9c0, 0x2c0503c0 ] # cmpwi r5, 0x3c0 (960 = 30 frames at 30 FPS: first repeat after 1 s, as before)
-      - [ be32, 0x0038b9c4, 0x41800014 ] # blt 0x38b9d8
-      - [ be32, 0x0038b9c8, 0x80dd0050 ] # lwz r6, 0x50(r29)
-      - [ be32, 0x0038b9cc, 0x60c61000 ] # ori r6, r6, 0x1000
-      - [ be32, 0x0038b9d0, 0x90dd0050 ] # stw r6, 0x50(r29)
-      - [ be32, 0x0038b9d4, 0x38a00340 ] # li r5, 0x340 (832 = 26 frames at 30 FPS: next repeat every 4/30 s, as before)
-      - [ be32, 0x0038b9d8, 0x90a40008 ] # stw r5, 8(r4)
-      - [ be32, 0x0038b9dc, 0x80a4000c ] # lwz r5, 0xc(r4)
-      - [ be32, 0x0038b9e0, 0x7ca55a14 ] # add r5, r5, r11
-      - [ be32, 0x0038b9e4, 0x54660463 ] # rlwinm. r6, r3, 0, 0x11, 0x11
-      - [ be32, 0x0038b9e8, 0x40820008 ] # bne 0x38b9f0
-      - [ be32, 0x0038b9ec, 0x38a00000 ] # li r5, 0
-      - [ be32, 0x0038b9f0, 0x90a4000c ] # stw r5, 0xc(r4)
-      - [ be32, 0x0038b9f4, 0x2c0503c0 ] # cmpwi r5, 0x3c0
-      - [ be32, 0x0038b9f8, 0x41800014 ] # blt 0x38ba0c
-      - [ be32, 0x0038b9fc, 0x80dd0050 ] # lwz r6, 0x50(r29)
-      - [ be32, 0x0038ba00, 0x60c64000 ] # ori r6, r6, 0x4000
-      - [ be32, 0x0038ba04, 0x90dd0050 ] # stw r6, 0x50(r29)
-      - [ be32, 0x0038ba08, 0x38a00340 ] # li r5, 0x340
-      - [ be32, 0x0038ba0c, 0x90a4000c ] # stw r5, 0xc(r4)
-      - [ be32, 0x0038ba10, 0x80a40010 ] # lwz r5, 0x10(r4)
-      - [ be32, 0x0038ba14, 0x7ca55a14 ] # add r5, r5, r11
-      - [ be32, 0x0038ba18, 0x54660421 ] # rlwinm. r6, r3, 0, 0x10, 0x10
-      - [ be32, 0x0038ba1c, 0x40820008 ] # bne 0x38ba24
-      - [ be32, 0x0038ba20, 0x38a00000 ] # li r5, 0
-      - [ be32, 0x0038ba24, 0x90a40010 ] # stw r5, 0x10(r4)
-      - [ be32, 0x0038ba28, 0x2c0503c0 ] # cmpwi r5, 0x3c0
-      - [ be32, 0x0038ba2c, 0x41800014 ] # blt 0x38ba40
-      - [ be32, 0x0038ba30, 0x80dd0050 ] # lwz r6, 0x50(r29)
-      - [ be32, 0x0038ba34, 0x60c68000 ] # ori r6, r6, 0x8000
-      - [ be32, 0x0038ba38, 0x90dd0050 ] # stw r6, 0x50(r29)
-      - [ be32, 0x0038ba3c, 0x38a00340 ] # li r5, 0x340
-      - [ be32, 0x0038ba40, 0x90a40010 ] # stw r5, 0x10(r4)
-      - [ be32, 0x0038ba44, 0x80a40014 ] # lwz r5, 0x14(r4)
-      - [ be32, 0x0038ba48, 0x7ca55a14 ] # add r5, r5, r11
-      - [ be32, 0x0038ba4c, 0x546604a5 ] # rlwinm. r6, r3, 0, 0x12, 0x12
-      - [ be32, 0x0038ba50, 0x40820008 ] # bne 0x38ba58
-      - [ be32, 0x0038ba54, 0x38a00000 ] # li r5, 0
-      - [ be32, 0x0038ba58, 0x90a40014 ] # stw r5, 0x14(r4)
-      - [ be32, 0x0038ba5c, 0x2c8503c0 ] # cmpwi cr1, r5, 0x3c0 (cr1 is tested at 0x38ba84, handler 0x38bc4c)
-      - [ be32, 0x0038ba60, 0x60000000 ] # nop
-      - [ be32, 0x0038ba64, 0x60000000 ] # nop
-      - [ be32, 0x0038ba68, 0x60000000 ] # nop
-      - [ be32, 0x0038ba6c, 0x60000000 ] # nop
-      - [ be32, 0x0038ba70, 0x60000000 ] # nop
-      - [ be32, 0x0038ba74, 0x60000000 ] # nop
-      - [ be32, 0x0038ba78, 0x60000000 ] # nop
-      - [ be32, 0x0038ba7c, 0x60000000 ] # nop
-      - [ be32, 0x0038ba80, 0x60000000 ] # nop
+      # UI pad update 0x38b570, D-pad auto-repeat of the menus: from 0x38b994 (after the game's lwz r3, 0x58(r29)) the
+      # hold counters (floats) count time in 1/30 s units instead of frames.
+      - [ be32, 0x0038b994, 0xc1a2aa9c ] # lfs f13, -0x5564(r2) (TOC 0xf34dc4 = 30.0)
+      - [ be32, 0x0038b998, 0xc1828aa4 ] # lfs f12, -0x755c(r2) (TOC 0xf32dcc = 4.0)
+      - [ be32, 0x0038b99c, 0xed7f0372 ] # fmuls f11, f31, f13 (f31 = real frame time, clock +0x14: f11 = frame time in 1/30 s)
+      - [ be32, 0x0038b9a0, 0x819d0050 ] # lwz r12, 0x50(r29) (repeat flags, stored once after the loop)
+      - [ be32, 0x0038b9a4, 0x38e05764 ] # li r7, 0x5764 (button bit - 8 of each counter, 4 bits each: 12, 14, 15, 13; 0 ends the loop)
+      - [ be32, 0x0038b9a8, 0x39200100 ] # li r9, 0x100
+      - [ be32, 0x0038b9ac, 0x39440004 ] # addi r10, r4, 4 (hold counters at r4 +8, +0xc, +0x10, +0x14)
+      - [ be32, 0x0038b9b0, 0xc54a0004 ] # lfsu f10, 4(r10) (hold counter)
+      - [ be32, 0x0038b9b4, 0xed4a582a ] # fadds f10, f10, f11
+      - [ be32, 0x0038b9b8, 0x54e8073e ] # clrlwi r8, r7, 28
+      - [ be32, 0x0038b9bc, 0x7d284030 ] # slw r8, r9, r8 (button bit, also its repeat flag)
+      - [ be32, 0x0038b9c0, 0x7c664039 ] # and. r6, r3, r8 (button held)
+      - [ be32, 0x0038b9c4, 0x40820008 ] # bne 0x38b9cc
+      - [ be32, 0x0038b9c8, 0xed4a5028 ] # fsubs f10, f10, f10 (button released: counter 0)
+      - [ be32, 0x0038b9cc, 0xfc0a6800 ] # fcmpu f10, f13 (30 frames at 30 FPS: first repeat after 1 s, as before)
+      - [ be32, 0x0038b9d0, 0x4180000c ] # blt 0x38b9dc
+      - [ be32, 0x0038b9d4, 0x7d8c4378 ] # or r12, r12, r8 (repeat)
+      - [ be32, 0x0038b9d8, 0xed4d6028 ] # fsubs f10, f13, f12 (26 frames at 30 FPS: next repeat every 4/30 s, as before)
+      - [ be32, 0x0038b9dc, 0xd14a0000 ] # stfs f10, 0(r10)
+      - [ be32, 0x0038b9e0, 0x54e7e13f ] # srwi. r7, r7, 4
+      - [ be32, 0x0038b9e4, 0x4082ffcc ] # bne 0x38b9b0 (next counter)
+      - [ be32, 0x0038b9e8, 0x919d0050 ] # stw r12, 0x50(r29) (repeat flags)
+      - [ be32, 0x0038b9ec, 0x4800009c ] # b 0x38ba88 (skips the rest of the original counter code and the 4th counter handler)
+      # ==== Bullseye shots at any frame rate ====
+      # The time step getter 0xbd55a8 of BullseyeShot (vtable 0xd87a38, hero base weapon and enemies) and BullseyeV2Shot
+      # (vtable 0xd87c98, hero upgraded weapon) returns a fixed 1/30 s. It now returns the frame time of the base shot class
+      # getter 0x434dbc (clock 0x13175e8 +0xa4) and, at the first update of a shot, 1.2e-38 (0 in practice): above 30 FPS the
+      # trail starts at the shot position after its first update, one step past the origin (far from the gun); with no move
+      # at the first update it starts at the origin. Shot +0x38 holds a small integer (an ID) until the first move turns it
+      # into the travelled distance; the first update stores 0x00800000 there (1.2e-38, the smallest normal float, also the
+      # returned time step), so the test is true only once.
+      # BullseyeTrajectoryTracerShot (line toward a tagged target, own getter 0xbd55d0) needs the fixed 1/30 s: its whole
+      # flight is simulated inside one frame in 12 updates at most (40 units). Shorter steps end before the target and the
+      # line is drawn with opacity 0.1 instead of 0.8.
+      - [ be32, 0x00dd8040, 0x80830038 ] # lwz r4, 0x38(r3) (shot ID until the first move, then travelled distance)
+      - [ be32, 0x00dd8044, 0x3ca00080 ] # lis r5, 0x80
+      - [ be32, 0x00dd8048, 0x7c042840 ] # cmplw r4, r5
+      - [ be32, 0x00dd804c, 0x41800008 ] # blt 0xdd8054 (first update)
+      - [ be32, 0x00dd8050, 0x4b65cd6c ] # b 0x434dbc (frame time)
+      - [ be32, 0x00dd8054, 0x90a30038 ] # stw r5, 0x38(r3)
+      - [ be32, 0x00dd8058, 0xc0230038 ] # lfs f1, 0x38(r3) (time step 1.2e-38)
+      - [ be32, 0x00dd805c, 0x4e800020 ] # blr
+      - [ be32, 0x00bd55a8, 0x48202a98 ] # lis r3,0xbd -> b 0xdd8040 (Bullseye shot time step)
 
 PPU-2701cf372814d59f26e771dc9394323d4f799682:
   "Extended FOV":
@@ -66578,7 +66555,7 @@ PPU-2701cf372814d59f26e771dc9394323d4f799682:
         BCES01118: [ 01.00 ]
     Author: "Whatcookie, boma, digant73"
     Notes: *R3_FPS_Notes
-    Patch Version: 1.1
+    Patch Version: 1.2
     Patch:
       - [ load, *R3_FPS_v100 ]
 
@@ -66634,7 +66611,7 @@ PPU-cd72aa19da7e24a00802932d06460034c7d94fc6:
         BCES01118: [ 01.05 ]
     Author: "Whatcookie, boma, digant73"
     Notes: *R3_FPS_Notes
-    Patch Version: 1.1
+    Patch Version: 1.2
     Patch:
       - [ load, *R3_FPS_v105 ]
 
@@ -66690,7 +66667,7 @@ PPU-502feb2351d2b637a2704d5a50cb44bc1b781532:
         BCUS98176: [ 01.00 ]
     Author: "Whatcookie, boma, digant73"
     Notes: *R3_FPS_Notes
-    Patch Version: 1.1
+    Patch Version: 1.2
     Patch:
       - [ load, *R3_FPS_v100 ]
 
@@ -66746,7 +66723,7 @@ PPU-4aa1887bfdd285e3026e6a97d65ed617ddcf4789:
         BCUS98176: [ 01.05 ]
     Author: "Whatcookie, boma, digant73"
     Notes: *R3_FPS_Notes
-    Patch Version: 1.1
+    Patch Version: 1.2
     Patch:
       - [ load, *R3_FPS_v105 ]
 
