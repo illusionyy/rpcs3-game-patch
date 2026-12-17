@@ -66294,8 +66294,9 @@ Anchors:
       # value per second times the frame time (clock 0x12dad68 +0xa4) + 1e-6: walk 0.05 m/s (below the walk velocity
       # cut-offs above up to 240 FPS, so every walk animates; at 480 FPS only walks below 0.05 m/s do not), turn 0.1 and 0.05 rad/s. The walk threshold is computed
       # into f31 in place (constants from the game TOC r2), the other thresholds are derived from f31.
-      - [ be32, 0x001a22dc, 0xc023ae0c ] # addic r4,r3 -> lfs f1, -0x51f4(r3) (frame time, read by the game 3 words below)
-      - [ be32, 0x001a22e8, 0xffe00890 ] # lfs f1,0xa4(r4) -> fmr f31, f1 (kept across the two calls)
+      - [ be32, 0x001a22cc, 0x3c60012e ] # clrldi r30,r30,32 -> lis r3, 0x12e (r30 = r31 + 0x150 is already a 32-bit address)
+      - [ be32, 0x001a22d0, 0xc3e3ae0c ] # bne 0x1a2670 -> lfs f31, -0x51f4(r3) (frame time, kept across the calls)
+      - [ be32, 0x001a22d4, 0x4082039c ] # lis r3 -> bne 0x1a2670 (displacement = position - previous position, the way used by the controlled hero), else velocity * frame time
       - [ be32, 0x001a2300, 0xc1828ddc ] # lis r3 -> lfs f12, -0x7224(r2) (TOC 0xf02ae4 = 1e-6)
       - [ be32, 0x001a2304, 0xc1a29048 ] # addi r3,r3 -> lfs f13, -0x6fb8(r2) (TOC 0xf02d50 = 0.05: walk threshold, m/s)
       - [ be32, 0x001a230c, 0xefff637a ] # lfs f31,0(r3) (0.008 m per frame while moving) -> fmadds f31, f31, f13, f12 (walk threshold * frame time + 1e-6); f31 is written only here in 0x1a2288 and is read 1 word, 11 words and 87 words below, and by fcmpu f2,f31 at 0x1a248c (0.008 rad per frame: second turn threshold, now 0.05 rad/s)
@@ -66407,8 +66408,9 @@ Anchors:
       # value per second times the frame time (clock 0x13175e8 +0xa4) + 1e-6: walk 0.05 m/s (below the walk velocity
       # cut-offs above up to 240 FPS, so every walk animates; at 480 FPS only walks below 0.05 m/s do not), turn 0.1 and 0.05 rad/s. The walk threshold is computed
       # into f31 in place (constants from the game TOC r2), the other thresholds are derived from f31.
-      - [ be32, 0x001a9a4c, 0xc023768c ] # addic r4,r3 -> lfs f1, 0x768c(r3) (frame time, read by the game 3 words below)
-      - [ be32, 0x001a9a58, 0xffe00890 ] # lfs f1,0xa4(r4) -> fmr f31, f1 (kept across the two calls)
+      - [ be32, 0x001a9a3c, 0x3c600131 ] # clrldi r30,r30,32 -> lis r3, 0x131 (r30 = r31 + 0x150 is already a 32-bit address)
+      - [ be32, 0x001a9a40, 0xc3e3768c ] # bne 0x1a9df4 -> lfs f31, 0x768c(r3) (frame time, kept across the calls)
+      - [ be32, 0x001a9a44, 0x408203b0 ] # lis r3 -> bne 0x1a9df4 (displacement = position - previous position, the way used by the controlled hero), else velocity * frame time
       - [ be32, 0x001a9a70, 0xc1828de4 ] # lis r3 -> lfs f12, -0x721c(r2) (TOC 0xf3310c = 1e-6)
       - [ be32, 0x001a9a74, 0xc1a29050 ] # addi r3,r3 -> lfs f13, -0x6fb0(r2) (TOC 0xf33378 = 0.05: walk threshold, m/s)
       - [ be32, 0x001a9a7c, 0xefff637a ] # lfs f31,0(r3) (0.008 m per frame while moving) -> fmadds f31, f31, f13, f12 (walk threshold * frame time + 1e-6); f31 is written only here in 0x1a99f8 and is read 1 word, 11 words and 87 words below, and by fcmpu f2,f31 at 0x1a9bfc (0.008 rad per frame: second turn threshold, now 0.05 rad/s)
@@ -66555,7 +66557,7 @@ PPU-2701cf372814d59f26e771dc9394323d4f799682:
         BCES01118: [ 01.00 ]
     Author: "Whatcookie, boma, digant73"
     Notes: *R3_FPS_Notes
-    Patch Version: 1.2
+    Patch Version: 1.3
     Patch:
       - [ load, *R3_FPS_v100 ]
 
@@ -66611,7 +66613,7 @@ PPU-cd72aa19da7e24a00802932d06460034c7d94fc6:
         BCES01118: [ 01.05 ]
     Author: "Whatcookie, boma, digant73"
     Notes: *R3_FPS_Notes
-    Patch Version: 1.2
+    Patch Version: 1.3
     Patch:
       - [ load, *R3_FPS_v105 ]
 
@@ -66667,7 +66669,7 @@ PPU-502feb2351d2b637a2704d5a50cb44bc1b781532:
         BCUS98176: [ 01.00 ]
     Author: "Whatcookie, boma, digant73"
     Notes: *R3_FPS_Notes
-    Patch Version: 1.2
+    Patch Version: 1.3
     Patch:
       - [ load, *R3_FPS_v100 ]
 
@@ -66723,7 +66725,7 @@ PPU-4aa1887bfdd285e3026e6a97d65ed617ddcf4789:
         BCUS98176: [ 01.05 ]
     Author: "Whatcookie, boma, digant73"
     Notes: *R3_FPS_Notes
-    Patch Version: 1.2
+    Patch Version: 1.3
     Patch:
       - [ load, *R3_FPS_v105 ]
 
